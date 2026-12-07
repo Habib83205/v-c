@@ -662,8 +662,8 @@ export function ProfileScreen({
                           accent: 'bg-white/95',
                         },
                         {
-                          label: 'Close Calls',
-                          val: String(profile.progress.closeMatchTotal ?? 0),
+                          label: 'Questions Played',
+                          val: String(profile.progress.questionsAnswered ?? 0),
                           accent: 'bg-white/95',
                         },
                         {

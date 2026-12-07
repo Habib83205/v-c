@@ -68,40 +68,25 @@ export function ReactionScreen({
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             <SatireStamp isMiracleRight={isMiracleRight} questionIndex={questionIndex} />
             {xpAward && (
-              <>
-                <motion.div
-                  initial={{ opacity: 0, y: 12, scale: 0.8 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ delay: 0.14, type: 'spring', stiffness: 420, damping: 22 }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#18181B] text-[#FFC93C] border-2 border-[#18181B] shadow-[3px_3px_0px_#2EC4B6] font-mono text-xs font-extrabold"
-                >
-                  <span>+{xpAward.xpEarned} XP</span>
-                  {xpAward.leveledUp && (
-                    <span className="px-1.5 py-0.5 rounded bg-[#2EC4B6] text-[#18181B] text-[10px]">
-                      LV.{xpAward.newLevel} UP!
-                    </span>
-                  )}
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 12, scale: 0.8 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ delay: 0.2, type: 'spring', stiffness: 420, damping: 22 }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#18181B] font-mono text-xs font-extrabold ${
-                    xpAward.outcomeType === 'win'
-                      ? 'bg-[#2EC4B6] text-[#18181B] shadow-[3px_3px_0px_#18181B]'
-                      : xpAward.outcomeType === 'close_match'
-                        ? 'bg-[#B8EA14] text-[#18181B] shadow-[3px_3px_0px_#18181B]'
-                        : 'bg-[#FFE4E6] text-[#E11D48] shadow-[3px_3px_0px_#18181B]'
-                  }`}
-                >
-                  <span>
-                    {xpAward.pointsDelta >= 0
-                      ? `+${xpAward.pointsDelta} PTS`
-                      : `${xpAward.pointsDelta} PTS`}
+              <motion.div
+                initial={{ opacity: 0, y: 12, scale: 0.8 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ delay: 0.14, type: 'spring', stiffness: 420, damping: 22 }}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#18181B] text-[#FFC93C] border-2 border-[#18181B] shadow-[3px_3px_0px_#2EC4B6] font-mono text-xs font-extrabold"
+              >
+                <span>+{xpAward.xpEarned} XP</span>
+                <span className="opacity-40">·</span>
+                <span className={xpAward.pointsDelta >= 0 ? 'text-[#B8EA14]' : 'text-[#FF5A36]'}>
+                  {xpAward.pointsDelta >= 0
+                    ? `+${xpAward.pointsDelta} PTS`
+                    : `${xpAward.pointsDelta} PTS`}
+                </span>
+                {xpAward.leveledUp && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#2EC4B6] text-[#18181B] text-[10px]">
+                    LV.{xpAward.newLevel} UP!
                   </span>
-                </motion.div>
-              </>
+                )}
+              </motion.div>
             )}
           </div>
 
@@ -174,20 +159,13 @@ export function ReactionScreen({
                       className={`shrink-0 inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
                         isMiracleRight
                           ? 'bg-[#065F46] text-[#A7F3D0]'
-                          : xpAward?.outcomeType === 'close_match'
-                            ? 'bg-[#B8EA14] text-[#18181B] border border-[#18181B]'
-                            : 'bg-[#18181B] text-[#FFC93C]'
+                          : 'bg-[#18181B] text-[#FFC93C]'
                       }`}
                     >
                       {isMiracleRight ? (
                         <>
                           <Sparkles className="w-3 h-3" />
                           Approved!
-                        </>
-                      ) : xpAward?.outcomeType === 'close_match' ? (
-                        <>
-                          <Sparkles className="w-3 h-3" />
-                          Close Call
                         </>
                       ) : (
                         <>
