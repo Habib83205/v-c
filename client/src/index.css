@@ -90,6 +90,33 @@
   background: rgba(24, 24, 27, 0.45);
 }
 
+/* Glitch freakout effect for "মেনে নিতে পারলাম না" terms rejection */
+@keyframes vnc-glitch-jitter {
+  0% { transform: translate(0, 0) skewX(0deg); filter: none; }
+  12% { transform: translate(-7px, 2px) skewX(-5deg); filter: hue-rotate(45deg) contrast(1.3); }
+  25% { transform: translate(8px, -3px) skewX(6deg); filter: hue-rotate(-55deg) saturate(1.8); }
+  38% { transform: translate(-6px, -2px) skewX(-4deg); filter: invert(0.08) contrast(1.4); }
+  50% { transform: translate(6px, 3px) skewX(5deg); filter: hue-rotate(90deg) contrast(1.25); }
+  65% { transform: translate(-8px, 1px) skewX(-6deg); filter: hue-rotate(-40deg) saturate(1.7); }
+  80% { transform: translate(5px, -2px) skewX(3deg); filter: contrast(1.3); }
+  100% { transform: translate(0, 0) skewX(0deg); filter: none; }
+}
+
+.vnc-glitch-active {
+  animation: vnc-glitch-jitter 0.14s steps(2, end) infinite;
+  box-shadow: -5px 0 0 #2EC4B6, 5px 0 0 #FF5A36, 5px 5px 0px #18181B !important;
+}
+
+.vnc-glitch-scanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(24, 24, 27, 0.12) 0px,
+    rgba(24, 24, 27, 0.12) 2px,
+    transparent 2px,
+    transparent 5px
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
