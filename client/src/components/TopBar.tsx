@@ -54,7 +54,11 @@ export function TopBar({
       : null;
 
   return (
-    <header className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-2 flex items-center justify-between gap-2 sm:gap-3">
+    <header
+      className={`w-full ${
+        phase === 'welcome' ? 'max-w-[1160px]' : 'max-w-5xl'
+      } mx-auto px-3 sm:px-6 pt-3.5 pb-2 flex items-center justify-between gap-2 sm:gap-3`}
+    >
       {/* Brand Pill */}
       <button
         type="button"

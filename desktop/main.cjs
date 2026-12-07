@@ -59,7 +59,7 @@ function createMainWindow(serverUrl) {
   const iconPath = path.join(appRoot, 'desktop', 'icon.ico');
   const win = new BrowserWindow({
     width: 1280,
-    height: 820,
+    height: 860,
     minWidth: 960,
     minHeight: 660,
     show: true,
