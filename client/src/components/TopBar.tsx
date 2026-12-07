@@ -146,9 +146,9 @@ export function TopBar({
           onClick={onToggleSound}
           aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
           aria-pressed={soundEnabled}
-          title={soundEnabled ? 'Sound effects: ON' : 'Sound effects: OFF'}
+          title={soundEnabled ? 'Sound effects: ON' : 'Sound MUTED — Click to turn ON!'}
           className={`inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-2 border-[#18181B] shadow-[3px_3px_0px_#18181B] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#18181B] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0px_#18181B] transition-all cursor-pointer ${
-            soundEnabled ? 'bg-white text-[#18181B]' : 'bg-[#F4F4F5] text-[#71717A]'
+            soundEnabled ? 'bg-[#D6F7F3] text-[#18181B]' : 'bg-[#FFE4E6] text-[#E11D48]'
           }`}
         >
           {soundEnabled ? (

@@ -424,7 +424,7 @@ test('Express API serves health, session, and achievement without exposing API k
       'whistle_zing',
     ];
     for (const sfx of sfxFiles) {
-      const sfxRes = await fetch(`${baseUrl}/assets/sfx/${sfx}.mp3?v2`);
+      const sfxRes = await fetch(`${baseUrl}/assets/sfx/${sfx}.mp3?v3`);
       assert.equal(sfxRes.status, 200, `Expected 200 for SFX /assets/sfx/${sfx}.mp3`);
       const len = Number(sfxRes.headers.get('content-length') ?? '0');
       assert.ok(len > 1000, `Expected non-empty MP3 for ${sfx}`);

@@ -4,6 +4,9 @@ const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
 
+// Allow immediate game SFX & comedy audio playback without autoplay blocking
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 const appRoot = app.getAppPath();
 let httpServer = null;
 let mainWindow = null;

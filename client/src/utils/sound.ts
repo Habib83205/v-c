@@ -1,9 +1,11 @@
 import type { ExpressionId } from '../../../shared/types';
 
-const SFX_STORAGE_KEY = 'vnc_sound_enabled';
-const BGM_STORAGE_KEY = 'vnc_bgm_enabled';
+// Versioned keys reset any stale muted state from earlier builds so audio starts ON cleanly
+const SFX_STORAGE_KEY = 'vnc_sfx_on_v3';
+const BGM_STORAGE_KEY = 'vnc_bgm_on_v3';
 
-const SFX_VERSION = 'v2';
+// Cache-bust query so browsers immediately fetch the newly loud-mastered, zero-silence MP3 clips
+const SFX_VERSION = 'v3';
 
 export type SfxName =
   | 'haha'
@@ -74,22 +76,28 @@ const SFX_URLS: Record<SfxName, string> = {
 };
 
 /**
- * Dual-Engine Comedy Audio Manager:
- * - Plays 20 real, trimmed & loudness-normalized comedy MP3 clips (including haha.mp3
- *   and 19 iconic meme SFX) via preloaded HTMLAudioElement pools.
- * - Runs an optional light quirky agency background groove (BGM) via Web Audio API.
+ * Bulletproof Web Audio API Comedy Sound Engine:
+ * - Pre-fetches and decodes all 20 loud-mastered MP3 comedy SFX into memory AudioBuffers.
+ * - Unlocks AudioContext automatically on the very first pointer/key gesture anywhere in the app.
+ * - Schedules SFX with sample-accurate Web Audio timing (zero setTimeout autoplay rejection,
+ *   zero cloneNode(true) stalls, instant overlapping playback!).
+ * - Falls back cleanly to direct HTMLAudioElement playback if Web Audio is unavailable.
  */
 class SoundEngine {
   private sfxEnabled = true;
   private bgmEnabled = true;
 
-  private audioTemplates = new Map<SfxName, HTMLAudioElement>();
-  private activeExpressionAudio: HTMLAudioElement | null = null;
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private decodedBuffers = new Map<SfxName, AudioBuffer>();
+  private loadingPromises = new Map<SfxName, Promise<AudioBuffer | null>>();
+
+  private activeExpressionSource: AudioBufferSourceNode | null = null;
+  private activeExpressionHtmlAudio: HTMLAudioElement | null = null;
   private preloaded = false;
+  private unlockBound = false;
   private expressionStep = 0;
 
-  // Lightweight Web Audio context for optional gentle BGM groove
-  private ctx: AudioContext | null = null;
   private bgmTimer: number | null = null;
   private bgmStep = 0;
   private bgmRunning = false;
@@ -101,21 +109,81 @@ class SoundEngine {
 
       const savedBgm = window.localStorage.getItem(BGM_STORAGE_KEY);
       if (savedBgm !== null) this.bgmEnabled = savedBgm === 'true';
+
+      this.bindGestureUnlock();
     }
+  }
+
+  private bindGestureUnlock(): void {
+    if (this.unlockBound || typeof window === 'undefined') return;
+    this.unlockBound = true;
+
+    const unlock = () => {
+      const ctx = this.ensureContext();
+      if (ctx && ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      this.preloadAll();
+    };
+
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    window.addEventListener('click', unlock, { passive: true });
+  }
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 1.0;
+      this.masterGain.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private async loadBuffer(name: SfxName): Promise<AudioBuffer | null> {
+    const cached = this.decodedBuffers.get(name);
+    if (cached) return cached;
+
+    const inflight = this.loadingPromises.get(name);
+    if (inflight) return inflight;
+
+    const promise = (async () => {
+      try {
+        const ctx = this.ensureContext();
+        if (!ctx) return null;
+        const res = await fetch(SFX_URLS[name]);
+        if (!res.ok) return null;
+        const arrayBuf = await res.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+        this.decodedBuffers.set(name, decoded);
+        return decoded;
+      } catch {
+        return null;
+      } finally {
+        this.loadingPromises.delete(name);
+      }
+    })();
+
+    this.loadingPromises.set(name, promise);
+    return promise;
   }
 
   public preloadAll(): void {
     if (this.preloaded || typeof window === 'undefined') return;
     this.preloaded = true;
 
+    // Decode all 20 comedy MP3 clips eagerly into memory so first click is instant
     SFX_FILE_NAMES.forEach((name) => {
-      try {
-        const el = new Audio(SFX_URLS[name]);
-        el.preload = 'auto';
-        this.audioTemplates.set(name, el);
-      } catch {
-        // Ignore in non-audio environments
-      }
+      void this.loadBuffer(name);
     });
   }
 
@@ -136,8 +204,9 @@ class SoundEngine {
       this.stopExpressionSfx();
       this.stopBgmLoop();
     } else {
+      this.ensureContext();
       this.preloadAll();
-      this.playClick();
+      this.playClip('ding', 0.85);
       if (this.bgmEnabled && this.bgmRunning) {
         this.startBgmLoop();
       }
@@ -150,6 +219,7 @@ class SoundEngine {
       window.localStorage.setItem(BGM_STORAGE_KEY, String(value));
     }
     if (value && this.sfxEnabled) {
+      this.ensureContext();
       this.bgmRunning = true;
       this.startBgmLoop();
     } else {
@@ -158,6 +228,7 @@ class SoundEngine {
   }
 
   public startBgmIfAllowed(): void {
+    this.ensureContext();
     this.preloadAll();
     this.bgmRunning = true;
     if (this.sfxEnabled && this.bgmEnabled) {
@@ -171,50 +242,126 @@ class SoundEngine {
   }
 
   private stopExpressionSfx(): void {
-    if (this.activeExpressionAudio) {
+    if (this.activeExpressionSource) {
       try {
-        this.activeExpressionAudio.pause();
-        this.activeExpressionAudio.currentTime = 0;
+        this.activeExpressionSource.stop();
+        this.activeExpressionSource.disconnect();
+      } catch {
+        // ignore if already ended
+      }
+      this.activeExpressionSource = null;
+    }
+    if (this.activeExpressionHtmlAudio) {
+      try {
+        this.activeExpressionHtmlAudio.pause();
+        this.activeExpressionHtmlAudio.currentTime = 0;
       } catch {
         // ignore
       }
-      this.activeExpressionAudio = null;
+      this.activeExpressionHtmlAudio = null;
     }
   }
 
-  /**
-   * Plays a real comedy MP3 clip cleanly at audible volume.
-   * Setting `exclusive=true` stops any previous reaction clip before playing the new one.
-   */
-  public playClip(name: SfxName, volume = 0.92, delayMs = 0, exclusive = false): void {
-    if (!this.sfxEnabled || typeof window === 'undefined') return;
-    this.preloadAll();
+  private playBufferNow(
+    ctx: AudioContext,
+    buffer: AudioBuffer,
+    volume: number,
+    delayMs: number,
+    exclusive: boolean
+  ): void {
+    if (!this.sfxEnabled) return;
+    if (exclusive) {
+      this.stopExpressionSfx();
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
 
-    const trigger = () => {
+    const gain = ctx.createGain();
+    gain.gain.value = Math.max(0, Math.min(1.5, volume));
+
+    source.connect(gain);
+    gain.connect(this.masterGain ?? ctx.destination);
+
+    if (exclusive) {
+      this.activeExpressionSource = source;
+      source.onended = () => {
+        if (this.activeExpressionSource === source) {
+          this.activeExpressionSource = null;
+        }
+      };
+    }
+
+    const startAt = ctx.currentTime + Math.max(0, delayMs) / 1000;
+    source.start(startAt);
+  }
+
+  private playHtmlFallback(name: SfxName, volume: number, delayMs: number, exclusive: boolean): void {
+    if (!this.sfxEnabled || typeof window === 'undefined') return;
+
+    const run = () => {
       if (!this.sfxEnabled) return;
       try {
         if (exclusive) {
           this.stopExpressionSfx();
         }
-        const tpl = this.audioTemplates.get(name);
-        const audio = tpl ? (tpl.cloneNode(true) as HTMLAudioElement) : new Audio(SFX_URLS[name]);
+        const audio = new Audio(SFX_URLS[name]);
         audio.volume = Math.max(0, Math.min(1, volume));
         if (exclusive) {
-          this.activeExpressionAudio = audio;
+          this.activeExpressionHtmlAudio = audio;
         }
-        void audio.play().catch(() => {
-          // Browser autoplay guard before first gesture — ignore cleanly
-        });
+        void audio.play().catch(() => {});
       } catch {
-        // Ignore audio errors cleanly
+        // ignore
       }
     };
 
     if (delayMs > 0) {
-      window.setTimeout(trigger, delayMs);
+      window.setTimeout(run, delayMs);
     } else {
-      trigger();
+      run();
     }
+  }
+
+  /**
+   * Plays a loud, mastered comedy MP3 clip via Web Audio API AudioBufferSourceNode
+   * (zero delay, zero autoplay drops) with automatic HTMLAudio fallback.
+   */
+  public playClip(name: SfxName, volume = 0.95, delayMs = 0, exclusive = false): void {
+    if (!this.sfxEnabled || typeof window === 'undefined') return;
+    this.preloadAll();
+
+    const ctx = this.ensureContext();
+    if (!ctx) {
+      this.playHtmlFallback(name, volume, delayMs, exclusive);
+      return;
+    }
+
+    const playWithBuffer = (buffer: AudioBuffer) => {
+      if (!this.sfxEnabled) return;
+      if (ctx.state === 'suspended') {
+        void ctx
+          .resume()
+          .then(() => this.playBufferNow(ctx, buffer, volume, delayMs, exclusive))
+          .catch(() => this.playHtmlFallback(name, volume, delayMs, exclusive));
+      } else {
+        this.playBufferNow(ctx, buffer, volume, delayMs, exclusive);
+      }
+    };
+
+    const cached = this.decodedBuffers.get(name);
+    if (cached) {
+      playWithBuffer(cached);
+      return;
+    }
+
+    // Buffer still downloading on very first click — decode & play immediately (or fallback to HTMLAudio)
+    void this.loadBuffer(name).then((buf) => {
+      if (buf) {
+        playWithBuffer(buf);
+      } else {
+        this.playHtmlFallback(name, volume, delayMs, exclusive);
+      }
+    });
   }
 
   private pickVariant(choices: SfxName[]): SfxName {
@@ -226,106 +373,89 @@ class SoundEngine {
   // ==================== UI & GAME EVENT SFX ====================
 
   public playClick(): void {
-    this.playClip('pop_click', 0.72);
-  }
-
-  public playHoverPop(): void {
-    this.playClip('bubble_pop', 0.45);
-  }
-
-  public playOptionLock(): void {
     this.playClip('pop_click', 0.78);
   }
 
+  public playHoverPop(): void {
+    this.playClip('bubble_pop', 0.5);
+  }
+
+  public playOptionLock(): void {
+    this.playClip('pop_click', 0.82);
+  }
+
   public playCharacterPop(): void {
-    // Crisp cartoon slap hits on entrance; signature expression SFX follows 140ms later cleanly
-    this.playClip('slap', 0.72, 15);
+    // Crisp cartoon slap hits right on entrance; signature expression SFX follows cleanly
+    this.playClip('slap', 0.78, 10);
   }
 
   public playCorporateApproved(): void {
-    this.playClip('ding', 0.95, 0);
-    this.playClip('yay_cheer', 0.92, 140, true);
+    this.playClip('ding', 0.98, 0);
+    this.playClip('yay_cheer', 0.96, 150, true);
   }
 
   public playLogicalWrong(): void {
-    // Let the crisp slap entrance + signature expression meme clip own the spotlight
-    this.playClip('slap', 0.78, 0);
+    this.playClip('slap', 0.82, 0);
   }
 
   public playTransition(): void {
-    this.playClip('whistle_zing', 0.58);
+    this.playClip('whistle_zing', 0.65);
   }
 
   public playAchievement(): void {
-    this.playClip('ding', 0.85, 0);
-    this.playClip('yay_cheer', 0.95, 160, true);
+    this.playClip('ding', 0.92, 0);
+    this.playClip('yay_cheer', 0.98, 160, true);
   }
 
   /**
-   * Plays the matching real comedy MP3 SFX for each of the 12 expressions & poses!
+   * Plays the loud, unmistakable comedy MP3 SFX for each of the 12 expressions & poses!
    */
   public playExpressionCue(expression: ExpressionId): void {
     switch (expression) {
       case 'laughing':
-        // Iconic user-provided haha.mp3 loud laugh!
-        this.playClip('haha', 1.0, 120, true);
+        this.playClip('haha', 1.15, 110, true);
         break;
       case 'sarcastic_smirk':
-        this.playClip(this.pickVariant(['quack_huh', 'vine_boom', 'boing']), 0.94, 130, true);
+        this.playClip(this.pickVariant(['quack_huh', 'vine_boom', 'boing']), 0.96, 120, true);
         break;
       case 'shocked':
-        this.playClip(this.pickVariant(['oh_no_sting', 'comic_yelp']), 0.96, 110, true);
+        this.playClip(this.pickVariant(['oh_no_sting', 'comic_yelp']), 0.98, 100, true);
         break;
       case 'funny_angry':
-        this.playClip(this.pickVariant(['aye_shout', 'comic_yelp']), 0.95, 120, true);
+        this.playClip(this.pickVariant(['aye_shout', 'comic_yelp']), 0.96, 110, true);
         break;
       case 'facepalm':
-        this.playClip(this.pickVariant(['sad_drama', 'sad_fail']), 0.94, 130, true);
+        this.playClip(this.pickVariant(['sad_drama', 'sad_fail']), 0.96, 120, true);
         break;
       case 'thinking':
-        this.playClip('crickets', 0.9, 140, true);
+        this.playClip('crickets', 0.95, 130, true);
         break;
       case 'sipping_tea':
-        this.playClip('ga_pa_da', 0.95, 120, true);
+        this.playClip('ga_pa_da', 0.98, 110, true);
         break;
       case 'clapping_sarcastic':
-        this.playClip(this.pickVariant(['boing', 'giggle']), 0.94, 130, true);
+        this.playClip(this.pickVariant(['boing', 'giggle']), 0.96, 120, true);
         break;
       case 'mic_drop_cool':
-        this.playClip('vine_boom', 1.0, 100, true);
+        this.playClip('vine_boom', 1.0, 90, true);
         break;
       case 'evil_plotting':
-        this.playClip('evil_laugh', 0.96, 120, true);
+        this.playClip('evil_laugh', 0.98, 110, true);
         break;
       case 'checking_watch':
-        this.playClip('tiptoe_rush', 0.92, 120, true);
+        this.playClip('tiptoe_rush', 0.95, 110, true);
         break;
       case 'celebrating_hype':
-        this.playClip('yay_cheer', 0.96, 110, true);
+        this.playClip('yay_cheer', 0.98, 100, true);
         break;
     }
   }
 
   // ==================== OPTIONAL QUIRKY AGENCY BACKGROUND GROOVE ====================
 
-  private getBgmContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
-    }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume().catch(() => {});
-    }
-    return this.ctx;
-  }
-
   private startBgmLoop(): void {
     if (this.bgmTimer !== null || typeof window === 'undefined') return;
-    this.getBgmContext();
+    this.ensureContext();
 
     const bassPattern = [
       130.81, 0, 164.81, 0, 196.0, 0, 164.81, 0,
@@ -338,14 +468,14 @@ class SoundEngine {
 
     this.bgmTimer = window.setInterval(() => {
       if (!this.sfxEnabled || !this.bgmEnabled) return;
-      const ctx = this.getBgmContext();
+      const ctx = this.ensureContext();
       if (!ctx || ctx.state !== 'running') return;
 
       const idx = this.bgmStep % bassPattern.length;
       const bass = bassPattern[idx];
       const pluck = pluckPattern[idx];
 
-      if (bass > 0) this.playSoftBgmNote(ctx, bass, 0.16, 'triangle', 0.03);
+      if (bass > 0) this.playSoftBgmNote(ctx, bass, 0.16, 'triangle', 0.032);
       if (pluck > 0) this.playSoftBgmNote(ctx, pluck, 0.11, 'sine', 0.022);
       this.bgmStep++;
     }, 275);
@@ -367,7 +497,7 @@ class SoundEngine {
     gain.gain.linearRampToValueAtTime(vol, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.masterGain ?? ctx.destination);
     osc.start(now);
     osc.stop(now + dur + 0.02);
   }
