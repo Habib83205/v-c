@@ -10,6 +10,7 @@ import {
   Lock,
   Palette,
   Pin,
+  Printer,
   RotateCcw,
   Shuffle,
   Sparkles,
@@ -48,6 +49,7 @@ import { soundEngine } from '../utils/sound';
 interface ProfileScreenProps {
   profile: PlayerProfile;
   onSaveProfile: (updated: PlayerProfile) => void;
+  onOpenIdCard: () => void;
   onReplayOnboarding: () => void;
   onBack: () => void;
 }
@@ -145,6 +147,7 @@ export function getFrameMeta(frameId: AvatarFrameId) {
 export function ProfileScreen({
   profile,
   onSaveProfile,
+  onOpenIdCard,
   onReplayOnboarding,
   onBack,
 }: ProfileScreenProps) {
@@ -355,6 +358,17 @@ export function ProfileScreen({
             <HardDrive className="w-3.5 h-3.5" />
             <span>Auto-Saved Locally</span>
           </span>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenIdCard();
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#B8EA14] border-2 border-[#18181B] shadow-[2px_2px_0px_#18181B] font-mono text-xs font-extrabold text-[#18181B] hover:bg-[#FFC93C] cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" strokeWidth={2.5} />
+            <span>ID Card</span>
+          </button>
           <button
             type="button"
             onClick={() => {

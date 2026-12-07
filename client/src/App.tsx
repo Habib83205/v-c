@@ -12,6 +12,7 @@ import type {
 import { TopBar } from './components/TopBar';
 import { WelcomeScreen } from './screens/WelcomeScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
+import { IdCardScreen } from './screens/IdCardScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { QuestionScreen } from './screens/QuestionScreen';
@@ -39,6 +40,7 @@ import { soundEngine } from './utils/sound';
 type GamePhase =
   | 'welcome'
   | 'onboarding'
+  | 'id_card'
   | 'profile'
   | 'loading'
   | 'question'
@@ -48,6 +50,7 @@ type GamePhase =
 export function App() {
   const [phase, setPhase] = useState<GamePhase>('welcome');
   const [returnPhase, setReturnPhase] = useState<GamePhase>('welcome');
+  const [idCardFromProfile, setIdCardFromProfile] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => soundEngine.isEnabled());
   const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => soundEngine.isBgmEnabled());
 
@@ -165,15 +168,13 @@ export function App() {
     void launchFreshSession();
   }, [playerProfile.onboarded, launchFreshSession]);
 
-  const handleOnboardingComplete = useCallback(
-    (completedProfile: PlayerProfile) => {
-      setPlayerProfile(completedProfile);
-      savePlayerProfile(completedProfile);
-      prefetchedSessionRef.current = null;
-      void launchFreshSession(completedProfile);
-    },
-    [launchFreshSession]
-  );
+  const handleOnboardingComplete = useCallback((completedProfile: PlayerProfile) => {
+    setPlayerProfile(completedProfile);
+    savePlayerProfile(completedProfile);
+    prefetchedSessionRef.current = null;
+    setIdCardFromProfile(false);
+    setPhase('id_card');
+  }, []);
 
   // Mid-session smart background prefetch
   useEffect(() => {
@@ -379,6 +380,29 @@ export function App() {
           </motion.div>
         )}
 
+        {phase === 'id_card' && (
+          <motion.div
+            key="id_card"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <IdCardScreen
+              profile={playerProfile}
+              ctaLabel={idCardFromProfile ? 'Back to Profile' : 'Enter Agency & Start Game'}
+              onContinue={() => {
+                if (idCardFromProfile) {
+                  setPhase('profile');
+                } else {
+                  void launchFreshSession(playerProfile);
+                }
+              }}
+            />
+          </motion.div>
+        )}
+
         {phase === 'profile' && (
           <motion.div
             key="profile"
@@ -391,6 +415,11 @@ export function App() {
             <ProfileScreen
               profile={playerProfile}
               onSaveProfile={handleSaveProfile}
+              onOpenIdCard={() => {
+                soundEngine.playTransition();
+                setIdCardFromProfile(true);
+                setPhase('id_card');
+              }}
               onReplayOnboarding={() => {
                 soundEngine.playTransition();
                 setPhase('onboarding');

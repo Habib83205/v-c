@@ -492,7 +492,7 @@ export function OnboardingScreen({
             {step === 2 ? (
               <>
                 <Sparkles className="w-4 h-4" strokeWidth={2.5} />
-                <span>Clock In &amp; Get Roasted</span>
+                <span>Print My Agency ID Card</span>
               </>
             ) : (
               <>

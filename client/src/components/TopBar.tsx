@@ -8,6 +8,7 @@ interface TopBarProps {
   phase:
     | 'welcome'
     | 'onboarding'
+    | 'id_card'
     | 'profile'
     | 'loading'
     | 'question'
