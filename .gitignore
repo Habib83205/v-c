@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Environment variables (NEVER commit real API keys)
+.env
+.env.local
+.env.*.local
+
+# Build outputs
+dist/
+client/dist/
+server/dist/
+release/
+
+# Runtime cache & local question history
+data/runtime/
+server/data/runtime/
+*.sqlite
+*.db
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json

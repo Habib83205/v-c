@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans Bengali", "Hind Siliguri", "Poppins", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Noto Sans Bengali", "Poppins", "Hind Siliguri", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: #FFFBF2;
+  --color-ink: #18181B;
+  --color-coral: #FF5A36;
+  --color-marigold: #FFC93C;
+  --color-mint: #2EC4B6;
+  --color-sky: #3B82F6;
+  --color-plum: #8B5CF6;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #FFFBF2;
+    color: #18181B;
+    min-height: 100%;
+    overflow-x: hidden;
+  }
+}
+
+/* Subtle graphic designer studio artboard dot grid */
+.studio-grid-bg {
+  background-color: #FFFBF2;
+  background-image: radial-gradient(rgba(24, 24, 27, 0.085) 1.15px, transparent 1.15px);
+  background-size: 24px 24px;
+}
+
+/* Tactile Neo-Brutalist card & button surfaces */
+.brutal-card {
+  background-color: #FFFFFF;
+  border: 2.5px solid #18181B;
+  box-shadow: 5px 5px 0px #18181B;
+}
+
+.brutal-card-sm {
+  background-color: #FFFFFF;
+  border: 2px solid #18181B;
+  box-shadow: 3px 3px 0px #18181B;
+}
+
+.brutal-btn {
+  border: 2.5px solid #18181B;
+  box-shadow: 4px 4px 0px #18181B;
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 110ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease;
+}
+
+.brutal-btn:hover:not(:disabled) {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 5.5px 5.5px 0px #18181B;
+}
+
+.brutal-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #18181B;
+}
+
+.brutal-btn:disabled {
+  cursor: not-allowed;
+}
+
+/* Subtle halftone / speech bubble shadow */
+.speech-bubble {
+  background-color: #FFFFFF;
+  border: 2.5px solid #18181B;
+  box-shadow: 5px 5px 0px #18181B;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #FFFBF2;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(24, 24, 27, 0.25);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(24, 24, 27, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,484 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import type {
+  AchievementResult,
+  AnswerSummaryItem,
+  CharacterDefinition,
+  ExpressionId,
+  OptionId,
+  PlayerProfile,
+  QuizSession,
+} from '../../shared/types';
+import { TopBar } from './components/TopBar';
+import { WelcomeScreen } from './screens/WelcomeScreen';
+import { OnboardingScreen } from './screens/OnboardingScreen';
+import { ProfileScreen } from './screens/ProfileScreen';
+import { LoadingScreen } from './screens/LoadingScreen';
+import { QuestionScreen } from './screens/QuestionScreen';
+import { ReactionScreen } from './screens/ReactionScreen';
+import { ResultScreen } from './screens/ResultScreen';
+import {
+  CHARACTERS,
+  pickRandomCharacter,
+  preloadCharacterAssets,
+  rollAgencyMiracle,
+} from './data/characters';
+import {
+  requestAchievement,
+  requestNewSession,
+} from './services/api';
+import {
+  awardQuestionXp,
+  awardSessionCompletionXp,
+  type MilestoneBadge,
+  type XpAwardSummary,
+} from './utils/progression';
+import { loadPlayerProfile, savePlayerProfile } from './utils/storage';
+import { soundEngine } from './utils/sound';
+
+type GamePhase =
+  | 'welcome'
+  | 'onboarding'
+  | 'profile'
+  | 'loading'
+  | 'question'
+  | 'reaction'
+  | 'result';
+
+export function App() {
+  const [phase, setPhase] = useState<GamePhase>('welcome');
+  const [returnPhase, setReturnPhase] = useState<GamePhase>('welcome');
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => soundEngine.isEnabled());
+  const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => soundEngine.isBgmEnabled());
+
+  const [playerProfile, setPlayerProfile] = useState<PlayerProfile>(() => loadPlayerProfile());
+
+  const [session, setSession] = useState<QuizSession | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [selectedOptionId, setSelectedOptionId] = useState<OptionId | null>(null);
+  const [isCurrentMiracleRight, setIsCurrentMiracleRight] = useState(false);
+  const [miracleDialogueOverride, setMiracleDialogueOverride] = useState<string | undefined>(
+    undefined
+  );
+  const [miracleExprOverride, setMiracleExprOverride] = useState<ExpressionId | undefined>(
+    undefined
+  );
+  const [activeCharacter, setActiveCharacter] = useState<CharacterDefinition>(CHARACTERS[0]);
+  const [answers, setAnswers] = useState<AnswerSummaryItem[]>([]);
+  const [achievement, setAchievement] = useState<AchievementResult | null>(null);
+  const [loadingSubtitle, setLoadingSubtitle] = useState<string | undefined>(undefined);
+
+  const [lastXpAward, setLastXpAward] = useState<XpAwardSummary | null>(null);
+  const [sessionXpEarned, setSessionXpEarned] = useState(0);
+  const [sessionUnlockedBadges, setSessionUnlockedBadges] = useState<MilestoneBadge[]>([]);
+
+  const lastCharacterIdRef = useRef<string | null>(null);
+  const prefetchedSessionRef = useRef<QuizSession | null>(null);
+  const prefetchStartedRef = useRef<boolean>(false);
+
+  // Preload all 48 character sprites + 14 comedy SFX WAVs on mount
+  useEffect(() => {
+    preloadCharacterAssets();
+    soundEngine.preloadAll();
+  }, []);
+
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      soundEngine.setEnabled(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleBgm = useCallback(() => {
+    setBgmEnabled((prev) => {
+      const next = !prev;
+      soundEngine.setBgmEnabled(next);
+      return next;
+    });
+  }, []);
+
+  const handleSaveProfile = useCallback((updated: PlayerProfile) => {
+    setPlayerProfile(updated);
+    savePlayerProfile(updated);
+    prefetchedSessionRef.current = null;
+  }, []);
+
+  const handleOpenProfile = useCallback(() => {
+    soundEngine.playClick();
+    if (phase === 'profile') {
+      setPhase(returnPhase);
+      return;
+    }
+    setReturnPhase(phase === 'loading' ? 'welcome' : phase);
+    setPhase('profile');
+  }, [phase, returnPhase]);
+
+  const launchFreshSession = useCallback(
+    async (profileOverride?: PlayerProfile) => {
+      const activeProfile = profileOverride ?? playerProfile;
+      soundEngine.playClick();
+      soundEngine.startBgmIfAllowed();
+
+      setLoadingSubtitle(undefined);
+      setAchievement(null);
+      setAnswers([]);
+      setCurrentIndex(0);
+      setSelectedOptionId(null);
+      setIsCurrentMiracleRight(false);
+      setMiracleDialogueOverride(undefined);
+      setMiracleExprOverride(undefined);
+      setLastXpAward(null);
+      setSessionXpEarned(0);
+      setSessionUnlockedBadges([]);
+      prefetchStartedRef.current = false;
+
+      if (prefetchedSessionRef.current) {
+        const ready = prefetchedSessionRef.current;
+        prefetchedSessionRef.current = null;
+        setSession(ready);
+        soundEngine.playTransition();
+        setPhase('question');
+        return;
+      }
+
+      setPhase('loading');
+      const newSession = await requestNewSession({
+        playerName: activeProfile.name.trim() || undefined,
+        playerDesignation: activeProfile.designation,
+      });
+      setSession(newSession);
+      soundEngine.playTransition();
+      setPhase('question');
+    },
+    [playerProfile]
+  );
+
+  const handleStartFromWelcome = useCallback(() => {
+    soundEngine.playClick();
+    soundEngine.startBgmIfAllowed();
+    if (!playerProfile.onboarded) {
+      soundEngine.playTransition();
+      setPhase('onboarding');
+      return;
+    }
+    void launchFreshSession();
+  }, [playerProfile.onboarded, launchFreshSession]);
+
+  const handleOnboardingComplete = useCallback(
+    (completedProfile: PlayerProfile) => {
+      setPlayerProfile(completedProfile);
+      savePlayerProfile(completedProfile);
+      prefetchedSessionRef.current = null;
+      void launchFreshSession(completedProfile);
+    },
+    [launchFreshSession]
+  );
+
+  // Mid-session smart background prefetch
+  useEffect(() => {
+    if (
+      phase === 'question' &&
+      session &&
+      session.questions.length >= 5 &&
+      currentIndex >= Math.floor(session.questions.length * 0.65) &&
+      !prefetchStartedRef.current &&
+      !prefetchedSessionRef.current
+    ) {
+      prefetchStartedRef.current = true;
+      void requestNewSession({
+        playerName: playerProfile.name.trim() || undefined,
+        playerDesignation: playerProfile.designation,
+      })
+        .then((nextSession) => {
+          prefetchedSessionRef.current = nextSession;
+        })
+        .catch(() => {});
+    }
+  }, [phase, session, currentIndex, playerProfile.name, playerProfile.designation]);
+
+  const handleSelectOption = useCallback(
+    (optionId: OptionId) => {
+      if (!session || phase !== 'question') return;
+      const question = session.questions[currentIndex];
+      if (!question) return;
+
+      const option = question.options.find((o) => o.id === optionId);
+      if (!option) return;
+
+      // Exact 0.0009% chance of any answer being declared "Right" by Agency Logic!
+      const miracleRight = rollAgencyMiracle();
+      const chosenChar = pickRandomCharacter(lastCharacterIdRef.current);
+      lastCharacterIdRef.current = chosenChar.id;
+
+      const xpSummary = awardQuestionXp(playerProfile.progress, miracleRight);
+      const nextProfile: PlayerProfile = {
+        ...playerProfile,
+        progress: xpSummary.updatedProgress,
+      };
+      setPlayerProfile(nextProfile);
+      savePlayerProfile(nextProfile);
+      setLastXpAward(xpSummary);
+      setSessionXpEarned((prev) => prev + xpSummary.xpEarned);
+      if (xpSummary.newlyUnlockedBadges.length > 0) {
+        setSessionUnlockedBadges((prev) => [...prev, ...xpSummary.newlyUnlockedBadges]);
+      }
+
+      setSelectedOptionId(optionId);
+      setIsCurrentMiracleRight(miracleRight);
+      if (miracleRight) {
+        setMiracleDialogueOverride(
+          'অবিশ্বাস্য!! তোর উত্তর সত্যি সত্যি পাস হয়ে গেছে!! আজকে পুরো এজেন্সিতে ছুটি ঘোষণা করা উচিত!'
+        );
+        setMiracleExprOverride('celebrating_hype');
+      } else {
+        setMiracleDialogueOverride(undefined);
+        setMiracleExprOverride(undefined);
+      }
+
+      setActiveCharacter(chosenChar);
+      setAnswers((prev) => [
+        ...prev,
+        {
+          questionId: question.id,
+          category: question.category,
+          selectedOptionId: optionId,
+          corporateApprovedOptionId: question.corporateApprovedOptionId,
+          isCorporateApproved: miracleRight,
+          characterId: chosenChar.id,
+        },
+      ]);
+
+      soundEngine.playOptionLock();
+      if (miracleRight) {
+        soundEngine.playCharacterPop();
+        soundEngine.playAchievement();
+      } else {
+        soundEngine.playCharacterPop();
+        soundEngine.playExpressionCue(option.reaction.expression);
+      }
+
+      setPhase('reaction');
+    },
+    [session, phase, currentIndex, playerProfile]
+  );
+
+  const handleNextQuestion = useCallback(async () => {
+    if (!session) return;
+    soundEngine.playClick();
+
+    const nextIdx = currentIndex + 1;
+    if (nextIdx < session.questions.length) {
+      setCurrentIndex(nextIdx);
+      setSelectedOptionId(null);
+      setIsCurrentMiracleRight(false);
+      setMiracleDialogueOverride(undefined);
+      setMiracleExprOverride(undefined);
+      soundEngine.playTransition();
+      setPhase('question');
+      return;
+    }
+
+    setLoadingSubtitle(
+      playerProfile.name.trim()
+        ? `বড় সাহেব ${playerProfile.name.trim()}-এর ফাইনাল রোস্ট রিপোর্ট লিখছে...`
+        : 'বড় সাহেব তোর ফাইনাল এজেন্সি রোস্ট রিপোর্ট লিখছে...'
+    );
+    setPhase('loading');
+
+    const approvedCount = answers.filter((a) => a.isCorporateApproved).length;
+    const syncPercent =
+      session.questions.length > 0
+        ? Math.round((approvedCount / session.questions.length) * 100)
+        : 0;
+
+    const completionAward = awardSessionCompletionXp(playerProfile.progress, syncPercent);
+    const updatedProfile: PlayerProfile = {
+      ...playerProfile,
+      progress: completionAward.updatedProgress,
+    };
+    setPlayerProfile(updatedProfile);
+    savePlayerProfile(updatedProfile);
+    setSessionXpEarned((prev) => prev + completionAward.xpEarned);
+    if (completionAward.newlyUnlockedBadges.length > 0) {
+      setSessionUnlockedBadges((prev) => [...prev, ...completionAward.newlyUnlockedBadges]);
+    }
+
+    const result = await requestAchievement({
+      sessionId: session.sessionId,
+      totalQuestions: session.questions.length,
+      approvedCount,
+      answers,
+      playerName: updatedProfile.name.trim() || undefined,
+      playerDesignation: updatedProfile.designation,
+      playerCopingStyle: updatedProfile.copingStyle,
+    });
+
+    const celebratoryChar = pickRandomCharacter(lastCharacterIdRef.current);
+    lastCharacterIdRef.current = celebratoryChar.id;
+    setActiveCharacter(celebratoryChar);
+    setAchievement(result);
+    soundEngine.playAchievement();
+    setPhase('result');
+  }, [session, currentIndex, answers, playerProfile]);
+
+  const handleReturnHome = useCallback(() => {
+    soundEngine.playClick();
+    setPhase('welcome');
+  }, []);
+
+  const currentQuestion = session?.questions[currentIndex] ?? null;
+
+  return (
+    <div className="min-h-screen studio-grid-bg flex flex-col">
+      <TopBar
+        phase={phase}
+        currentQuestionNumber={session ? currentIndex + 1 : undefined}
+        totalQuestions={session?.questions.length}
+        soundEnabled={soundEnabled}
+        bgmEnabled={bgmEnabled}
+        playerProfile={playerProfile}
+        onToggleSound={handleToggleSound}
+        onToggleBgm={handleToggleBgm}
+        onOpenProfile={handleOpenProfile}
+        onBrandClick={handleReturnHome}
+      />
+
+      <AnimatePresence mode="wait">
+        {phase === 'welcome' && (
+          <motion.div
+            key="welcome"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <WelcomeScreen
+              playerProfile={playerProfile}
+              onStart={handleStartFromWelcome}
+              isLoading={false}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'onboarding' && (
+          <motion.div
+            key="onboarding"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <OnboardingScreen
+              initialProfile={playerProfile}
+              onComplete={handleOnboardingComplete}
+              onBackToWelcome={handleReturnHome}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'profile' && (
+          <motion.div
+            key="profile"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <ProfileScreen
+              profile={playerProfile}
+              onSaveProfile={handleSaveProfile}
+              onReplayOnboarding={() => {
+                soundEngine.playTransition();
+                setPhase('onboarding');
+              }}
+              onBack={() => setPhase(returnPhase)}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'loading' && (
+          <motion.div
+            key="loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <LoadingScreen subtitle={loadingSubtitle} />
+          </motion.div>
+        )}
+
+        {phase === 'question' && currentQuestion && session && (
+          <motion.div
+            key={`question-${currentQuestion.id}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="flex-1 flex flex-col"
+          >
+            <QuestionScreen
+              question={currentQuestion}
+              questionNumber={currentIndex + 1}
+              totalQuestions={session.questions.length}
+              onSelectOption={handleSelectOption}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'reaction' && currentQuestion && session && selectedOptionId && (
+          <motion.div
+            key={`reaction-${currentQuestion.id}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <ReactionScreen
+              question={currentQuestion}
+              questionIndex={currentIndex}
+              totalQuestions={session.questions.length}
+              selectedOptionId={selectedOptionId}
+              character={activeCharacter}
+              isMiracleRight={isCurrentMiracleRight}
+              dialogueOverride={miracleDialogueOverride}
+              expressionOverride={miracleExprOverride}
+              xpAward={lastXpAward}
+              onNext={handleNextQuestion}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'result' && achievement && (
+          <motion.div
+            key="result"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24 }}
+            className="flex-1 flex flex-col"
+          >
+            <ResultScreen
+              achievement={achievement}
+              featuredCharacter={activeCharacter}
+              playerProfile={playerProfile}
+              sessionXpEarned={sessionXpEarned}
+              sessionUnlockedBadges={sessionUnlockedBadges}
+              onOpenProfile={handleOpenProfile}
+              onPlayAgain={() => void launchFreshSession()}
+              isStartingAgain={false}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export default App;

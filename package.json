@@ -1,0 +1,69 @@
+{
+  "name": "vnc-exe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "V&C.exe — Talent installed. Opportunity pending. AI-Powered Interactive Satirical Quiz Game.",
+  "main": "desktop/main.cjs",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"npm --workspace=server run dev\" \"npm --workspace=client run dev\"",
+    "dev:server": "npm --workspace=server run dev",
+    "dev:client": "npm --workspace=client run dev",
+    "build": "npm --workspace=client run build && npm --workspace=server run build",
+    "start": "npm --workspace=server run start",
+    "desktop:dev": "npm run build && electron .",
+    "build:exe": "npm run build && electron-builder --win portable",
+    "typecheck": "npm --workspace=server run typecheck && npm --workspace=client run typecheck",
+    "test": "npm --workspace=server run test"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.vnc.exe.game",
+    "productName": "V&C",
+    "artifactName": "V&C.exe",
+    "asar": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/main.cjs",
+      "desktop/icon.ico",
+      "desktop/icon.png",
+      "server/package.json",
+      "server/dist/**/*",
+      "shared/package.json",
+      "client/dist/**/*",
+      "!**/.env*",
+      "!server/data/**",
+      "!charecters/**",
+      "!scripts/**",
+      "!tests/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/icon.ico"
+    }
+  }
+}
