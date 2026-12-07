@@ -356,19 +356,25 @@ export function App() {
   const currentQuestion = session?.questions[currentIndex] ?? null;
 
   return (
-    <div className="min-h-screen studio-grid-bg flex flex-col">
-      <TopBar
-        phase={phase}
-        currentQuestionNumber={session ? currentIndex + 1 : undefined}
-        totalQuestions={session?.questions.length}
-        soundEnabled={soundEnabled}
-        bgmEnabled={bgmEnabled}
-        playerProfile={playerProfile}
-        onToggleSound={handleToggleSound}
-        onToggleBgm={handleToggleBgm}
-        onOpenProfile={handleOpenProfile}
-        onBrandClick={handleReturnHome}
-      />
+    <div
+      className={`min-h-screen flex flex-col ${
+        phase === 'welcome' ? 'bg-[#140E24]' : 'studio-grid-bg'
+      }`}
+    >
+      {phase !== 'welcome' && (
+        <TopBar
+          phase={phase}
+          currentQuestionNumber={session ? currentIndex + 1 : undefined}
+          totalQuestions={session?.questions.length}
+          soundEnabled={soundEnabled}
+          bgmEnabled={bgmEnabled}
+          playerProfile={playerProfile}
+          onToggleSound={handleToggleSound}
+          onToggleBgm={handleToggleBgm}
+          onOpenProfile={handleOpenProfile}
+          onBrandClick={handleReturnHome}
+        />
+      )}
 
       <AnimatePresence mode="wait">
         {phase === 'welcome' && (
@@ -378,10 +384,13 @@ export function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="flex-1 flex flex-col"
+            className="flex-1 flex flex-col w-full"
           >
             <WelcomeScreen
               playerProfile={playerProfile}
+              soundEnabled={soundEnabled}
+              onToggleSound={handleToggleSound}
+              onOpenProfile={handleOpenProfile}
               onStart={handleStartFromWelcome}
               isLoading={false}
             />

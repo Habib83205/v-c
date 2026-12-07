@@ -62,11 +62,12 @@ function createMainWindow(serverUrl) {
   const iconPath = path.join(appRoot, 'desktop', 'icon.ico');
   const win = new BrowserWindow({
     width: 1280,
-    height: 860,
+    height: 720,
+    useContentSize: true,
     minWidth: 960,
-    minHeight: 660,
+    minHeight: 540,
     show: true,
-    backgroundColor: '#FFFBF2',
+    backgroundColor: '#140E24',
     autoHideMenuBar: true,
     title: 'V&C.exe — Talent installed. Opportunity pending.',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
