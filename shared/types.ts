@@ -56,6 +56,9 @@ export type AvatarFrameId = (typeof AVATAR_FRAME_IDS)[number];
 export interface PlayerProgress {
   totalXp: number;
   level: number;
+  points: number;
+  signupGrantsClaimed: boolean;
+  closeMatchTotal: number;
   sessionsCompleted: number;
   questionsAnswered: number;
   corporateApprovedTotal: number;

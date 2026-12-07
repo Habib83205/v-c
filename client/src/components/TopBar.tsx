@@ -118,6 +118,16 @@ export function TopBar({
           <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded-md bg-[#18181B] text-[#FFC93C]">
             LV.{levelInfo.level}
           </span>
+          <span
+            className={`font-mono text-[10px] font-black px-1.5 py-0.5 rounded-md border border-[#18181B] ${
+              (playerProfile.progress.points ?? 0) >= 0
+                ? 'bg-[#B8EA14] text-[#18181B]'
+                : 'bg-[#FFE4E6] text-[#E11D48]'
+            }`}
+            title="Agency Points Balance"
+          >
+            {playerProfile.progress.points ?? 0} PTS
+          </span>
           {equippedBadge && (
             <span className="hidden sm:inline-flex -mr-0.5">
               <MilestoneBadgeIcon badge={equippedBadge} unlocked size="sm" />

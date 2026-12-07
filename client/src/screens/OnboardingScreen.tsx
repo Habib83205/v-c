@@ -444,8 +444,8 @@ export function OnboardingScreen({
                     </div>
                   </div>
                 </div>
-                <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#FF5A36] text-white">
-                  OPPORTUNITY: PENDING
+                <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#B8EA14] text-[#18181B]">
+                  SIGNUP GRANT: +750 PTS (৫০০ বড় + ২৫০ ছোট সাহেব)
                 </span>
               </div>
 

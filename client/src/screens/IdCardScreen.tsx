@@ -11,7 +11,12 @@ import {
 } from 'lucide-react';
 import type { PlayerProfile } from '../../../shared/types';
 import { ProfileAvatar } from '../components/ProfileAvatar';
-import { computeLevelInfo } from '../utils/progression';
+import {
+  BORO_SAHEB_GRANT,
+  CHOTO_SAHEB_GRANT,
+  TOTAL_SIGNUP_GRANT,
+  computeLevelInfo,
+} from '../utils/progression';
 import {
   downloadIdCardPng,
   getAgencyEmployeeCode,
@@ -22,6 +27,7 @@ import { soundEngine } from '../utils/sound';
 
 interface IdCardScreenProps {
   profile: PlayerProfile;
+  showSignupGrantBanner?: boolean;
   ctaLabel?: string;
   onContinue: () => void;
 }
@@ -30,6 +36,7 @@ type PrintStage = 'printing' | 'stamping' | 'ready';
 
 export function IdCardScreen({
   profile,
+  showSignupGrantBanner = false,
   ctaLabel = 'Enter Agency & Start Game',
   onContinue,
 }: IdCardScreenProps) {
@@ -558,6 +565,32 @@ export function IdCardScreen({
               সিল-ছাপ্পড় মেরে অফিশিয়ালি এজেন্সিতে জয়েনিং কনফার্ম! চাইলে ID কার্ডটা ডাউনলোড বা
               শেয়ার করে ফ্লেক্স করতে পারিস—তারপর বড় সাহেবের রোস্টের জন্য ঢুকে পড়।
             </p>
+          </div>
+
+          {/* First-Signup Agency Grants Card (500 Boro Saheb + 250 Choto Saheb = 750 PTS) */}
+          <div className="rounded-2xl bg-[#18181B] text-white border-2 border-[#18181B] shadow-[4px_4px_0px_#B8EA14] p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#B8EA14]">
+                {showSignupGrantBanner ? '🎉 First Signup Bonus Credited!' : 'Agency Points Wallet'}
+              </span>
+              <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-[#B8EA14] text-[#18181B]">
+                {profile.progress.points ?? TOTAL_SIGNUP_GRANT} PTS
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[11px] font-bold">
+              <div className="rounded-xl bg-white/10 px-2.5 py-1.5 flex items-center justify-between">
+                <span className="text-[#D4D4D8]">বড় সাহেবের Grant</span>
+                <span className="font-mono text-[#FFC93C]">+{BORO_SAHEB_GRANT}</span>
+              </div>
+              <div className="rounded-xl bg-white/10 px-2.5 py-1.5 flex items-center justify-between">
+                <span className="text-[#D4D4D8]">ছোট সাহেবের Grant</span>
+                <span className="font-mono text-[#2EC4B6]">+{CHOTO_SAHEB_GRANT}</span>
+              </div>
+            </div>
+            <div className="font-mono text-[10px] text-[#A1A1AA] flex flex-wrap items-center justify-between gap-1 pt-0.5 border-t border-white/15">
+              <span>Total Signup Grant: +{TOTAL_SIGNUP_GRANT} PTS</span>
+              <span className="text-[#B8EA14]">3x Earn · 1.2x Close (70–90%) · -45 Wrong</span>
+            </div>
           </div>
 
           {/* Mini ID Summary Box */}

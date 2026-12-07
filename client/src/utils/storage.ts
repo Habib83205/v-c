@@ -1,5 +1,5 @@
 import type { PlayerProfile, QuizSession } from '../../../shared/types';
-import { computeLevelInfo } from './progression';
+import { TOTAL_SIGNUP_GRANT, computeLevelInfo } from './progression';
 
 const RECENT_QUESTIONS_KEY = 'vnc_recent_questions_v1';
 const CACHED_SESSION_KEY = 'vnc_last_session_v1';
@@ -20,6 +20,9 @@ export const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
   progress: {
     totalXp: 0,
     level: 1,
+    points: 0,
+    signupGrantsClaimed: false,
+    closeMatchTotal: 0,
     sessionsCompleted: 0,
     questionsAnswered: 0,
     corporateApprovedTotal: 0,
@@ -39,6 +42,16 @@ export function normalizePlayerProfile(parsed: Partial<PlayerProfile>): PlayerPr
       ? parsed.customAvatarDataUrl
       : null;
 
+  const onboarded = Boolean(
+    parsed.onboarded && typeof parsed.name === 'string' && parsed.name.trim()
+  );
+  const hadClaimedGrants = Boolean(rawProg?.signupGrantsClaimed);
+  // Existing onboarded players upgrading from older saves receive the 750 PTS signup grant once
+  const signupGrantsClaimed = hadClaimedGrants || onboarded;
+  const rawPoints = typeof rawProg?.points === 'number' ? Math.round(rawProg.points) : 0;
+  const points =
+    !hadClaimedGrants && onboarded ? rawPoints + TOTAL_SIGNUP_GRANT : rawPoints;
+
   return {
     name: typeof parsed.name === 'string' ? parsed.name : '',
     bio: typeof parsed.bio === 'string' ? parsed.bio : DEFAULT_PLAYER_PROFILE.bio,
@@ -49,10 +62,13 @@ export function normalizePlayerProfile(parsed: Partial<PlayerProfile>): PlayerPr
     designation: typeof parsed.designation === 'string' ? parsed.designation : 'Junior Designer',
     copingStyle:
       typeof parsed.copingStyle === 'string' ? parsed.copingStyle : 'প্রতি ২ সেকেন্ডে Ctrl+S',
-    onboarded: Boolean(parsed.onboarded && typeof parsed.name === 'string' && parsed.name.trim()),
+    onboarded,
     progress: {
       totalXp,
       level: levelInfo.level,
+      points,
+      signupGrantsClaimed,
+      closeMatchTotal: typeof rawProg?.closeMatchTotal === 'number' ? rawProg.closeMatchTotal : 0,
       sessionsCompleted: rawProg?.sessionsCompleted ?? 0,
       questionsAnswered: rawProg?.questionsAnswered ?? 0,
       corporateApprovedTotal: rawProg?.corporateApprovedTotal ?? 0,

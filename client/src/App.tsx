@@ -31,6 +31,7 @@ import {
 import {
   awardQuestionXp,
   awardSessionCompletionXp,
+  claimSignupGrants,
   type MilestoneBadge,
   type XpAwardSummary,
 } from './utils/progression';
@@ -73,6 +74,8 @@ export function App() {
 
   const [lastXpAward, setLastXpAward] = useState<XpAwardSummary | null>(null);
   const [sessionXpEarned, setSessionXpEarned] = useState(0);
+  const [sessionPointsDelta, setSessionPointsDelta] = useState(0);
+  const [justClaimedSignupGrant, setJustClaimedSignupGrant] = useState(false);
   const [sessionUnlockedBadges, setSessionUnlockedBadges] = useState<MilestoneBadge[]>([]);
 
   const lastCharacterIdRef = useRef<string | null>(null);
@@ -133,6 +136,7 @@ export function App() {
       setMiracleExprOverride(undefined);
       setLastXpAward(null);
       setSessionXpEarned(0);
+      setSessionPointsDelta(0);
       setSessionUnlockedBadges([]);
       prefetchStartedRef.current = false;
 
@@ -169,9 +173,15 @@ export function App() {
   }, [playerProfile.onboarded, launchFreshSession]);
 
   const handleOnboardingComplete = useCallback((completedProfile: PlayerProfile) => {
-    setPlayerProfile(completedProfile);
-    savePlayerProfile(completedProfile);
+    const grantResult = claimSignupGrants(completedProfile.progress);
+    const finalizedProfile: PlayerProfile = {
+      ...completedProfile,
+      progress: grantResult.updatedProgress,
+    };
+    setPlayerProfile(finalizedProfile);
+    savePlayerProfile(finalizedProfile);
     prefetchedSessionRef.current = null;
+    setJustClaimedSignupGrant(grantResult.granted);
     setIdCardFromProfile(false);
     setPhase('id_card');
   }, []);
@@ -212,7 +222,13 @@ export function App() {
       const chosenChar = pickRandomCharacter(lastCharacterIdRef.current);
       lastCharacterIdRef.current = chosenChar.id;
 
-      const xpSummary = awardQuestionXp(playerProfile.progress, miracleRight);
+      const xpSummary = awardQuestionXp(
+        playerProfile.progress,
+        miracleRight,
+        optionId,
+        question.corporateApprovedOptionId,
+        question.id
+      );
       const nextProfile: PlayerProfile = {
         ...playerProfile,
         progress: xpSummary.updatedProgress,
@@ -221,6 +237,7 @@ export function App() {
       savePlayerProfile(nextProfile);
       setLastXpAward(xpSummary);
       setSessionXpEarned((prev) => prev + xpSummary.xpEarned);
+      setSessionPointsDelta((prev) => prev + xpSummary.pointsDelta);
       if (xpSummary.newlyUnlockedBadges.length > 0) {
         setSessionUnlockedBadges((prev) => [...prev, ...xpSummary.newlyUnlockedBadges]);
       }
@@ -255,7 +272,11 @@ export function App() {
         soundEngine.playCharacterPop();
         soundEngine.playAchievement();
       } else {
-        soundEngine.playCharacterPop();
+        if (xpSummary.outcomeType === 'close_match') {
+          soundEngine.playClip('ding', 0.85, 10);
+        } else {
+          soundEngine.playCharacterPop();
+        }
         soundEngine.playExpressionCue(option.reaction.expression);
       }
 
@@ -391,6 +412,7 @@ export function App() {
           >
             <IdCardScreen
               profile={playerProfile}
+              showSignupGrantBanner={justClaimedSignupGrant}
               ctaLabel={idCardFromProfile ? 'Back to Profile' : 'Enter Agency & Start Game'}
               onContinue={() => {
                 if (idCardFromProfile) {
@@ -417,6 +439,7 @@ export function App() {
               onSaveProfile={handleSaveProfile}
               onOpenIdCard={() => {
                 soundEngine.playTransition();
+                setJustClaimedSignupGrant(false);
                 setIdCardFromProfile(true);
                 setPhase('id_card');
               }}
@@ -498,6 +521,7 @@ export function App() {
               featuredCharacter={activeCharacter}
               playerProfile={playerProfile}
               sessionXpEarned={sessionXpEarned}
+              sessionPointsDelta={sessionPointsDelta}
               sessionUnlockedBadges={sessionUnlockedBadges}
               onOpenProfile={handleOpenProfile}
               onPlayAgain={() => void launchFreshSession()}

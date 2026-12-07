@@ -501,14 +501,35 @@ export function ProfileScreen({
 
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {[
-              { label: 'Total XP', val: profile.progress.totalXp.toLocaleString() },
-              { label: 'Sessions Survived', val: String(profile.progress.sessionsCompleted) },
-              { label: 'Times Roasted', val: String(Math.max(0, profile.progress.questionsAnswered - profile.progress.corporateApprovedTotal)) },
-              { label: 'Agency Approvals', val: String(profile.progress.corporateApprovedTotal) },
+              {
+                label: 'Agency Points',
+                val: `${(profile.progress.points ?? 0).toLocaleString()} PTS`,
+                accent: (profile.progress.points ?? 0) >= 0 ? 'bg-[#ECFCCB]' : 'bg-[#FFE4E6]',
+              },
+              {
+                label: 'Total XP',
+                val: profile.progress.totalXp.toLocaleString(),
+                accent: 'bg-white/95',
+              },
+              {
+                label: 'Close Calls (70–90%)',
+                val: String(profile.progress.closeMatchTotal ?? 0),
+                accent: 'bg-white/95',
+              },
+              {
+                label: 'Times Roasted',
+                val: String(
+                  Math.max(
+                    0,
+                    profile.progress.questionsAnswered - profile.progress.corporateApprovedTotal
+                  )
+                ),
+                accent: 'bg-white/95',
+              },
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-xl bg-white/95 text-[#18181B] border-2 border-[#18181B] px-3 py-2"
+                className={`rounded-xl ${stat.accent} text-[#18181B] border-2 border-[#18181B] px-3 py-2`}
               >
                 <div className="font-mono text-[10px] uppercase font-bold text-[#71717A]">
                   {stat.label}
@@ -516,6 +537,20 @@ export function ProfileScreen({
                 <div className="font-display font-extrabold text-lg">{stat.val}</div>
               </div>
             ))}
+          </div>
+
+          <div className="mt-3 rounded-xl bg-[#18181B] text-[#FFFBF2] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] font-bold">
+            <span>
+              Signup Grants:{' '}
+              <span className="text-[#FFC93C]">বড় সাহেব +500</span> +{' '}
+              <span className="text-[#2EC4B6]">ছোট সাহেব +250</span> ={' '}
+              <span className="text-[#B8EA14]">750 PTS</span>
+            </span>
+            <span className="text-[#D4D4D8]">
+              Earn: <span className="text-[#2EC4B6]">3x</span> · Close (70–90%):{' '}
+              <span className="text-[#B8EA14]">1.2x</span> · Wrong:{' '}
+              <span className="text-[#FF5A36]">-45 PTS</span>
+            </span>
           </div>
         </div>
       </motion.section>

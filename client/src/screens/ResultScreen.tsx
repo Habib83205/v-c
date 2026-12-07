@@ -24,6 +24,7 @@ interface ResultScreenProps {
   featuredCharacter: CharacterDefinition;
   playerProfile: PlayerProfile;
   sessionXpEarned: number;
+  sessionPointsDelta: number;
   sessionUnlockedBadges: MilestoneBadge[];
   onOpenProfile: () => void;
   onPlayAgain: () => void;
@@ -46,6 +47,7 @@ export function ResultScreen({
   featuredCharacter,
   playerProfile,
   sessionXpEarned,
+  sessionPointsDelta,
   sessionUnlockedBadges,
   onOpenProfile,
   onPlayAgain,
@@ -216,15 +218,31 @@ export function ResultScreen({
               </div>
             </div>
 
-            {/* Session XP & Level Progress Bar (Lv. 1 - 999) */}
+            {/* Session XP, Points & Level Progress Bar (Lv. 1 - 999) */}
             <div className="mt-4 w-full rounded-2xl bg-[#FFFBF2] border-2 border-[#18181B] p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold mb-1.5">
-                <span className="text-[#18181B]">
-                  LEVEL {levelInfo.level} / {MAX_LEVEL}
-                  <span className="ml-2 px-2 py-0.5 rounded bg-[#FFC93C] border border-[#18181B]">
-                    +{sessionXpEarned} XP THIS SESSION
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold mb-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[#18181B]">
+                  <span>
+                    LEVEL {levelInfo.level} / {MAX_LEVEL}
                   </span>
-                </span>
+                  <span className="px-2 py-0.5 rounded bg-[#FFC93C] border border-[#18181B]">
+                    +{sessionXpEarned} XP
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded border border-[#18181B] ${
+                      sessionPointsDelta >= 0
+                        ? 'bg-[#B8EA14] text-[#18181B]'
+                        : 'bg-[#FFE4E6] text-[#E11D48]'
+                    }`}
+                  >
+                    {sessionPointsDelta >= 0
+                      ? `+${sessionPointsDelta} PTS`
+                      : `${sessionPointsDelta} PTS`}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-[#18181B] text-[#B8EA14]">
+                    TOTAL: {playerProfile.progress.points ?? 0} PTS
+                  </span>
+                </div>
                 <span className="text-[#52525B]">
                   {levelInfo.isMaxLevel
                     ? 'MAX LEVEL!'

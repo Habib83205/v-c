@@ -1,6 +1,19 @@
-import type { PlayerProgress } from '../../../shared/types';
+import type { OptionId, PlayerProgress } from '../../../shared/types';
 
 export const MAX_LEVEL = 999;
+
+// Agency Points Economy Constants
+export const BORO_SAHEB_GRANT = 500;
+export const CHOTO_SAHEB_GRANT = 250;
+export const TOTAL_SIGNUP_GRANT = BORO_SAHEB_GRANT + CHOTO_SAHEB_GRANT; // 750 PTS
+export const BASE_QUESTION_POINTS = 50;
+export const WIN_EARN_MULTIPLIER = 3; // 3x earn rate (+150 PTS)
+export const CLOSE_MATCH_MULTIPLIER = 1.2; // 1.2x on 70-90% close match (+60 PTS)
+export const WRONG_ANSWER_PENALTY = -45; // Negative points on wrong answers
+export const CLOSE_MATCH_MIN_PERCENT = 70;
+export const CLOSE_MATCH_MAX_PERCENT = 90;
+
+export type QuestionPointOutcome = 'win' | 'close_match' | 'wrong';
 
 export interface LevelInfo {
   level: number;
@@ -36,6 +49,11 @@ export interface MilestoneBadge {
 
 export interface XpAwardSummary {
   xpEarned: number;
+  pointsDelta: number;
+  newPoints: number;
+  outcomeType: QuestionPointOutcome;
+  closenessPercent: number;
+  multiplierLabel: string;
   previousLevel: number;
   newLevel: number;
   leveledUp: boolean;
@@ -237,17 +255,115 @@ export function getUnlockedBadges(level: number): MilestoneBadge[] {
 }
 
 /**
- * Awards XP after answering a single question:
- * +40 XP for surviving an Agency Roast, or +500 XP JACKPOT on the 0.0009% Miracle!
+ * Deterministic proximity score (0-100%) comparing the chosen option against the real answer:
+ * - Full win: 100%
+ * - Real/closest answer selected: 72%..90% (qualifies for 1.2x close-enough points!)
+ * - Wrong answer: 18%..58% (triggers negative points!)
+ */
+export function computeAnswerCloseness(
+  selectedOptionId: OptionId,
+  approvedOptionId: OptionId,
+  isWin: boolean,
+  questionId = 'q'
+): number {
+  if (isWin) return 100;
+  let hash = 0;
+  const seed = `${questionId}:${selectedOptionId}:${approvedOptionId}`;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  if (selectedOptionId === approvedOptionId) {
+    // 72% to 90% (solidly inside the 70-90% close-enough bracket)
+    return 72 + (hash % 19);
+  }
+  // 18% to 58% (wrong answer -> negative points)
+  return 18 + (hash % 41);
+}
+
+/**
+ * Grants the one-time first-signup agency bonus:
+ * +500 PTS (বড় সাহেবের Grant) + 250 PTS (ছোট সাহেবের Grant) = 750 PTS total.
+ */
+export function claimSignupGrants(progress: PlayerProgress): {
+  granted: boolean;
+  boroGrant: number;
+  chotoGrant: number;
+  totalGranted: number;
+  updatedProgress: PlayerProgress;
+} {
+  if (progress.signupGrantsClaimed) {
+    return {
+      granted: false,
+      boroGrant: 0,
+      chotoGrant: 0,
+      totalGranted: 0,
+      updatedProgress: progress,
+    };
+  }
+  return {
+    granted: true,
+    boroGrant: BORO_SAHEB_GRANT,
+    chotoGrant: CHOTO_SAHEB_GRANT,
+    totalGranted: TOTAL_SIGNUP_GRANT,
+    updatedProgress: {
+      ...progress,
+      points: (progress.points ?? 0) + TOTAL_SIGNUP_GRANT,
+      signupGrantsClaimed: true,
+    },
+  };
+}
+
+/**
+ * Awards XP + Points after answering a single question:
+ * - Full Win: +500 XP & 3x Earn Rate (+150 PTS)
+ * - Close Enough (70-90% match to real answer): +65 XP & 1.2x Points (+60 PTS)
+ * - Wrong Answer: +40 XP & Negative Points (-45 PTS)
  */
 export function awardQuestionXp(
   progress: PlayerProgress,
-  isMiracleRight: boolean
+  isMiracleRight: boolean,
+  selectedOptionId?: OptionId,
+  approvedOptionId?: OptionId,
+  questionId?: string
 ): XpAwardSummary {
-  const xpEarned = isMiracleRight ? 500 : 40;
+  const closenessPercent =
+    selectedOptionId && approvedOptionId
+      ? computeAnswerCloseness(selectedOptionId, approvedOptionId, isMiracleRight, questionId)
+      : isMiracleRight
+        ? 100
+        : 32;
+
+  const isCloseEnough =
+    !isMiracleRight &&
+    closenessPercent >= CLOSE_MATCH_MIN_PERCENT &&
+    closenessPercent <= CLOSE_MATCH_MAX_PERCENT;
+
+  const outcomeType: QuestionPointOutcome = isMiracleRight
+    ? 'win'
+    : isCloseEnough
+      ? 'close_match'
+      : 'wrong';
+
+  const xpEarned = isMiracleRight ? 500 : isCloseEnough ? 65 : 40;
+  const pointsDelta = isMiracleRight
+    ? Math.round(BASE_QUESTION_POINTS * WIN_EARN_MULTIPLIER)
+    : isCloseEnough
+      ? Math.round(BASE_QUESTION_POINTS * CLOSE_MATCH_MULTIPLIER)
+      : WRONG_ANSWER_PENALTY;
+  const multiplierLabel = isMiracleRight
+    ? '3x EARN'
+    : isCloseEnough
+      ? `1.2x (${closenessPercent}% CLOSE)`
+      : 'PENALTY';
+
   return applyXpDelta(progress, xpEarned, {
+    pointsDelta,
+    outcomeType,
+    closenessPercent,
+    multiplierLabel,
     questionsDelta: 1,
     approvedDelta: isMiracleRight ? 1 : 0,
+    closeMatchDelta: isCloseEnough ? 1 : 0,
   });
 }
 
@@ -260,6 +376,10 @@ export function awardSessionCompletionXp(
 ): XpAwardSummary {
   const xpEarned = 200;
   return applyXpDelta(progress, xpEarned, {
+    pointsDelta: 0,
+    outcomeType: 'close_match',
+    closenessPercent: 0,
+    multiplierLabel: 'SESSION',
     sessionsDelta: 1,
     syncPercent,
   });
@@ -269,8 +389,13 @@ function applyXpDelta(
   progress: PlayerProgress,
   xpEarned: number,
   stats: {
+    pointsDelta: number;
+    outcomeType: QuestionPointOutcome;
+    closenessPercent: number;
+    multiplierLabel: string;
     questionsDelta?: number;
     approvedDelta?: number;
+    closeMatchDelta?: number;
     sessionsDelta?: number;
     syncPercent?: number;
   }
@@ -278,6 +403,7 @@ function applyXpDelta(
   const prevInfo = computeLevelInfo(progress.totalXp);
   const newTotalXp = progress.totalXp + xpEarned;
   const newInfo = computeLevelInfo(newTotalXp);
+  const newPoints = (progress.points ?? 0) + stats.pointsDelta;
 
   const newlyUnlockedBadges = ALL_MILESTONE_BADGES.filter(
     (b) => b.level > prevInfo.level && b.level <= newInfo.level
@@ -293,6 +419,9 @@ function applyXpDelta(
   const updatedProgress: PlayerProgress = {
     totalXp: newTotalXp,
     level: newInfo.level,
+    points: newPoints,
+    signupGrantsClaimed: Boolean(progress.signupGrantsClaimed),
+    closeMatchTotal: (progress.closeMatchTotal ?? 0) + (stats.closeMatchDelta ?? 0),
     sessionsCompleted: progress.sessionsCompleted + (stats.sessionsDelta ?? 0),
     questionsAnswered: progress.questionsAnswered + (stats.questionsDelta ?? 0),
     corporateApprovedTotal: progress.corporateApprovedTotal + (stats.approvedDelta ?? 0),
@@ -302,6 +431,11 @@ function applyXpDelta(
 
   return {
     xpEarned,
+    pointsDelta: stats.pointsDelta,
+    newPoints,
+    outcomeType: stats.outcomeType,
+    closenessPercent: stats.closenessPercent,
+    multiplierLabel: stats.multiplierLabel,
     previousLevel: prevInfo.level,
     newLevel: newInfo.level,
     leveledUp: newInfo.level > prevInfo.level,

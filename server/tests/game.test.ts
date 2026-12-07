@@ -14,8 +14,15 @@ import {
 import { hasBrokenBengaliText } from '../src/ai/bengaliGuard.js';
 import {
   ALL_MILESTONE_BADGES,
+  BORO_SAHEB_GRANT,
+  CHOTO_SAHEB_GRANT,
+  CLOSE_MATCH_MAX_PERCENT,
+  CLOSE_MATCH_MIN_PERCENT,
   MAX_LEVEL,
+  TOTAL_SIGNUP_GRANT,
+  WRONG_ANSWER_PENALTY,
   awardQuestionXp,
+  claimSignupGrants,
   computeLevelInfo,
 } from '../../client/src/utils/progression.js';
 import {
@@ -191,29 +198,60 @@ test('Bengali Unicode guard catches broken matras and Level 1-999 badge progress
   // Verify exact 0.0009% right-answer odds
   assert.equal(AGENCY_RIGHT_CHANCE, 0.000009);
 
-  // Crossing Level 10 via normal +40 XP roast unlocks the Level 10 meme badge
+  // Crossing Level 10 via normal +40 XP roast unlocks the Level 10 meme badge & applies negative points on wrong answer
   let xpForLv9End = 0;
   for (let l = 1; l < 10; l++) xpForLv9End += 80 + (l - 1) * 18;
-  const award = awardQuestionXp(
-    {
-      totalXp: xpForLv9End - 10,
-      level: 9,
-      sessionsCompleted: 1,
-      questionsAnswered: 9,
-      corporateApprovedTotal: 0,
-      bestSyncPercent: 0,
-      equippedBadgeLevel: null,
-    },
-    false
-  );
-  assert.equal(award.xpEarned, 40);
-  assert.equal(award.newLevel, 10);
-  assert.equal(award.newlyUnlockedBadges.length, 1);
-  assert.equal(award.newlyUnlockedBadges[0].level, 10);
-  assert.equal(award.newlyUnlockedBadges[0].title, 'Free-te Kaj Kora Baccha');
+  const baseProgress = {
+    totalXp: xpForLv9End - 10,
+    level: 9,
+    points: 0,
+    signupGrantsClaimed: false,
+    closeMatchTotal: 0,
+    sessionsCompleted: 1,
+    questionsAnswered: 9,
+    corporateApprovedTotal: 0,
+    bestSyncPercent: 0,
+    equippedBadgeLevel: null,
+  };
 
-  // Verify 0.0009% miracle jackpot awards +500 XP
-  const miracleAward = awardQuestionXp(award.updatedProgress, true);
+  // Verify First Signup Bonus Grants: 500 (Boro Saheb) + 250 (Choto Saheb) = 750 PTS (one-time only!)
+  assert.equal(BORO_SAHEB_GRANT, 500);
+  assert.equal(CHOTO_SAHEB_GRANT, 250);
+  assert.equal(TOTAL_SIGNUP_GRANT, 750);
+  const firstGrant = claimSignupGrants(baseProgress);
+  assert.equal(firstGrant.granted, true);
+  assert.equal(firstGrant.totalGranted, 750);
+  assert.equal(firstGrant.updatedProgress.points, 750);
+  const duplicateGrant = claimSignupGrants(firstGrant.updatedProgress);
+  assert.equal(duplicateGrant.granted, false);
+  assert.equal(duplicateGrant.updatedProgress.points, 750);
+
+  // Wrong answer -> +40 XP, negative points (-45 PTS), and Level 10 badge unlock
+  const wrongAward = awardQuestionXp(firstGrant.updatedProgress, false, 'A', 'D', 'q-test-1');
+  assert.equal(wrongAward.xpEarned, 40);
+  assert.equal(wrongAward.outcomeType, 'wrong');
+  assert.equal(wrongAward.pointsDelta, WRONG_ANSWER_PENALTY);
+  assert.equal(wrongAward.newPoints, 750 + WRONG_ANSWER_PENALTY);
+  assert.equal(wrongAward.newLevel, 10);
+  assert.equal(wrongAward.newlyUnlockedBadges.length, 1);
+  assert.equal(wrongAward.newlyUnlockedBadges[0].level, 10);
+  assert.equal(wrongAward.newlyUnlockedBadges[0].title, 'Free-te Kaj Kora Baccha');
+
+  // Close-enough answer (70-90% proximity to real answer) -> 1.2x points (+60 PTS) + 65 XP
+  const closeAward = awardQuestionXp(wrongAward.updatedProgress, false, 'D', 'D', 'q-test-2');
+  assert.equal(closeAward.outcomeType, 'close_match');
+  assert.ok(
+    closeAward.closenessPercent >= CLOSE_MATCH_MIN_PERCENT &&
+      closeAward.closenessPercent <= CLOSE_MATCH_MAX_PERCENT
+  );
+  assert.equal(closeAward.pointsDelta, 60);
+  assert.equal(closeAward.xpEarned, 65);
+  assert.equal(closeAward.updatedProgress.closeMatchTotal, 1);
+
+  // Full Win -> 3x Earn Rate (+150 PTS) + 500 XP jackpot
+  const miracleAward = awardQuestionXp(closeAward.updatedProgress, true, 'D', 'D', 'q-test-3');
+  assert.equal(miracleAward.outcomeType, 'win');
+  assert.equal(miracleAward.pointsDelta, 150);
   assert.equal(miracleAward.xpEarned, 500);
   assert.equal(computeLevelInfo(999_999_999).level, 999);
 });
