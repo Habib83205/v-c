@@ -57,7 +57,11 @@ export function TopBar({
   return (
     <header
       className={`w-full ${
-        phase === 'welcome' ? 'max-w-[1160px]' : 'max-w-5xl'
+        phase === 'result'
+          ? 'max-w-7xl'
+          : phase === 'welcome'
+            ? 'max-w-[1160px]'
+            : 'max-w-5xl'
       } mx-auto px-3 sm:px-6 pt-3.5 pb-2 flex items-center justify-between gap-2 sm:gap-3`}
     >
       {/* Brand Pill */}
