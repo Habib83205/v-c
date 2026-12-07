@@ -82,10 +82,14 @@ export function App() {
   const prefetchedSessionRef = useRef<QuizSession | null>(null);
   const prefetchStartedRef = useRef<boolean>(false);
 
-  // Preload all 48 character sprites + 14 comedy SFX WAVs on mount
+  // Preload all 48 character sprites + 20 comedy SFX MP3s and sync TopBar with live audio mixer
   useEffect(() => {
     preloadCharacterAssets();
     soundEngine.preloadAll();
+    return soundEngine.subscribe((settings) => {
+      setSoundEnabled(settings.soundEnabled);
+      setBgmEnabled(settings.bgmEnabled);
+    });
   }, []);
 
   const handleToggleSound = useCallback(() => {

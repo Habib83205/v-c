@@ -1,10 +1,9 @@
 import type { ExpressionId } from '../../../shared/types';
 
-// Versioned keys reset any stale muted state from earlier builds so audio starts ON cleanly
 const SFX_STORAGE_KEY = 'vnc_sfx_on_v3';
 const BGM_STORAGE_KEY = 'vnc_bgm_on_v3';
+const VOLUME_STORAGE_KEY = 'vnc_audio_volumes_v1';
 
-// Cache-bust query so browsers immediately fetch the newly loud-mastered, zero-silence MP3 clips
 const SFX_VERSION = 'v3';
 
 export type SfxName =
@@ -52,6 +51,20 @@ export const SFX_FILE_NAMES: readonly SfxName[] = [
   'whistle_zing',
 ] as const;
 
+export interface AudioSettings {
+  soundEnabled: boolean;
+  bgmEnabled: boolean;
+  masterVolume: number; // 0..100
+  sfxVolume: number; // 0..100
+  bgmVolume: number; // 0..100 (default subtle 25%)
+}
+
+const DEFAULT_VOLUMES = {
+  masterVolume: 85,
+  sfxVolume: 85,
+  bgmVolume: 25,
+};
+
 const SFX_URLS: Record<SfxName, string> = {
   haha: `/assets/sfx/haha.mp3?${SFX_VERSION}`,
   giggle: `/assets/sfx/giggle.mp3?${SFX_VERSION}`,
@@ -75,20 +88,30 @@ const SFX_URLS: Record<SfxName, string> = {
   whistle_zing: `/assets/sfx/whistle_zing.mp3?${SFX_VERSION}`,
 };
 
+function clampPct(v: unknown, fallback: number): number {
+  if (typeof v !== 'number' || Number.isNaN(v)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
+
 /**
- * Bulletproof Web Audio API Comedy Sound Engine:
- * - Pre-fetches and decodes all 20 loud-mastered MP3 comedy SFX into memory AudioBuffers.
- * - Unlocks AudioContext automatically on the very first pointer/key gesture anywhere in the app.
- * - Schedules SFX with sample-accurate Web Audio timing (zero setTimeout autoplay rejection,
- *   zero cloneNode(true) stalls, instant overlapping playback!).
- * - Falls back cleanly to direct HTMLAudioElement playback if Web Audio is unavailable.
+ * Dual-Bus Web Audio API Sound Engine:
+ * - Dedicated Master, SFX, and Subtle Ambient BGM GainNodes (real-time slider control!).
+ * - 20 pre-decoded loud comedy MP3 SFX clips with 0ms latency & automatic first-gesture unlock.
+ * - Continuous, warm, low-pass-filtered Lo-Fi studio ambient chord pad that runs subtly in the background.
  */
 class SoundEngine {
   private sfxEnabled = true;
   private bgmEnabled = true;
+  private masterVolume = DEFAULT_VOLUMES.masterVolume;
+  private sfxVolume = DEFAULT_VOLUMES.sfxVolume;
+  private bgmVolume = DEFAULT_VOLUMES.bgmVolume;
 
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private sfxBusGain: GainNode | null = null;
+  private bgmBusGain: GainNode | null = null;
+  private bgmLowpass: BiquadFilterNode | null = null;
+
   private decodedBuffers = new Map<SfxName, AudioBuffer>();
   private loadingPromises = new Map<SfxName, Promise<AudioBuffer | null>>();
 
@@ -99,8 +122,9 @@ class SoundEngine {
   private expressionStep = 0;
 
   private bgmTimer: number | null = null;
-  private bgmStep = 0;
+  private bgmChordStep = 0;
   private bgmRunning = false;
+  private listeners = new Set<(settings: AudioSettings) => void>();
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -110,7 +134,65 @@ class SoundEngine {
       const savedBgm = window.localStorage.getItem(BGM_STORAGE_KEY);
       if (savedBgm !== null) this.bgmEnabled = savedBgm === 'true';
 
+      try {
+        const rawVol = window.localStorage.getItem(VOLUME_STORAGE_KEY);
+        if (rawVol) {
+          const parsed = JSON.parse(rawVol) as Partial<AudioSettings>;
+          this.masterVolume = clampPct(parsed.masterVolume, DEFAULT_VOLUMES.masterVolume);
+          this.sfxVolume = clampPct(parsed.sfxVolume, DEFAULT_VOLUMES.sfxVolume);
+          this.bgmVolume = clampPct(parsed.bgmVolume, DEFAULT_VOLUMES.bgmVolume);
+        }
+      } catch {
+        // Use defaults
+      }
+
       this.bindGestureUnlock();
+    }
+  }
+
+  public subscribe(fn: (settings: AudioSettings) => void): () => void {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  }
+
+  private emitChange(): void {
+    const snap = this.getSettings();
+    this.listeners.forEach((fn) => fn(snap));
+  }
+
+  private saveVolumes(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        VOLUME_STORAGE_KEY,
+        JSON.stringify({
+          masterVolume: this.masterVolume,
+          sfxVolume: this.sfxVolume,
+          bgmVolume: this.bgmVolume,
+        })
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  private syncGainNodes(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.masterGain) {
+      const m = this.masterVolume / 100;
+      this.masterGain.gain.setTargetAtTime(m, now, 0.02);
+    }
+    if (this.sfxBusGain) {
+      const s = this.sfxEnabled ? this.sfxVolume / 100 : 0;
+      this.sfxBusGain.gain.setTargetAtTime(s, now, 0.02);
+    }
+    if (this.bgmBusGain) {
+      // Keep BGM naturally subtle: 100% slider = smooth ambient ceiling (0.42 internal gain)
+      const b = this.bgmEnabled ? (this.bgmVolume / 100) * 0.42 : 0;
+      this.bgmBusGain.gain.setTargetAtTime(b, now, 0.05);
     }
   }
 
@@ -124,6 +206,11 @@ class SoundEngine {
         void ctx.resume().catch(() => {});
       }
       this.preloadAll();
+      // Gently start continuous subtle ambient BGM on first interaction if enabled
+      if (this.bgmEnabled && this.bgmVolume > 0 && this.masterVolume > 0 && !this.bgmRunning) {
+        this.bgmRunning = true;
+        this.startBgmLoop();
+      }
     };
 
     window.addEventListener('pointerdown', unlock, { passive: true });
@@ -138,10 +225,24 @@ class SoundEngine {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
+
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 1.0;
+      this.sfxBusGain = this.ctx.createGain();
+      this.bgmBusGain = this.ctx.createGain();
+
+      // Warm low-pass filter on BGM bus so ambient chords stay velvety and subtle
+      this.bgmLowpass = this.ctx.createBiquadFilter();
+      this.bgmLowpass.type = 'lowpass';
+      this.bgmLowpass.frequency.value = 780;
+      this.bgmLowpass.Q.value = 0.7;
+
+      this.sfxBusGain.connect(this.masterGain);
+      this.bgmBusGain.connect(this.bgmLowpass);
+      this.bgmLowpass.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
+
+      this.syncGainNodes();
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
@@ -181,10 +282,19 @@ class SoundEngine {
     if (this.preloaded || typeof window === 'undefined') return;
     this.preloaded = true;
 
-    // Decode all 20 comedy MP3 clips eagerly into memory so first click is instant
     SFX_FILE_NAMES.forEach((name) => {
       void this.loadBuffer(name);
     });
+  }
+
+  public getSettings(): AudioSettings {
+    return {
+      soundEnabled: this.sfxEnabled,
+      bgmEnabled: this.bgmEnabled,
+      masterVolume: this.masterVolume,
+      sfxVolume: this.sfxVolume,
+      bgmVolume: this.bgmVolume,
+    };
   }
 
   public isEnabled(): boolean {
@@ -195,22 +305,66 @@ class SoundEngine {
     return this.bgmEnabled;
   }
 
+  public setMasterVolume(pct: number): void {
+    this.masterVolume = clampPct(pct, this.masterVolume);
+    this.saveVolumes();
+    this.ensureContext();
+    this.syncGainNodes();
+    if (this.masterVolume > 0 && this.bgmEnabled && this.bgmVolume > 0 && !this.bgmRunning) {
+      this.bgmRunning = true;
+      this.startBgmLoop();
+    }
+    this.emitChange();
+  }
+
+  public setSfxVolume(pct: number): void {
+    this.sfxVolume = clampPct(pct, this.sfxVolume);
+    if (this.sfxVolume > 0 && !this.sfxEnabled) {
+      this.sfxEnabled = true;
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(SFX_STORAGE_KEY, 'true');
+      }
+    }
+    this.saveVolumes();
+    this.ensureContext();
+    this.syncGainNodes();
+    this.emitChange();
+  }
+
+  public setBgmVolume(pct: number): void {
+    this.bgmVolume = clampPct(pct, this.bgmVolume);
+    if (this.bgmVolume > 0 && !this.bgmEnabled) {
+      this.bgmEnabled = true;
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(BGM_STORAGE_KEY, 'true');
+      }
+    }
+    this.saveVolumes();
+    this.ensureContext();
+    this.syncGainNodes();
+    if (this.bgmEnabled && this.bgmVolume > 0 && this.masterVolume > 0) {
+      this.bgmRunning = true;
+      this.startBgmLoop();
+    } else {
+      this.stopBgmLoop();
+    }
+    this.emitChange();
+  }
+
   public setEnabled(value: boolean): void {
     this.sfxEnabled = value;
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(SFX_STORAGE_KEY, String(value));
     }
+    this.ensureContext();
+    this.syncGainNodes();
     if (!value) {
       this.stopExpressionSfx();
-      this.stopBgmLoop();
     } else {
-      this.ensureContext();
       this.preloadAll();
-      this.playClip('ding', 0.85);
-      if (this.bgmEnabled && this.bgmRunning) {
-        this.startBgmLoop();
-      }
+      this.playClip('ding', 0.8);
     }
+    this.emitChange();
   }
 
   public setBgmEnabled(value: boolean): void {
@@ -218,20 +372,22 @@ class SoundEngine {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(BGM_STORAGE_KEY, String(value));
     }
-    if (value && this.sfxEnabled) {
-      this.ensureContext();
+    this.ensureContext();
+    this.syncGainNodes();
+    if (value && this.bgmVolume > 0 && this.masterVolume > 0) {
       this.bgmRunning = true;
       this.startBgmLoop();
     } else {
       this.stopBgmLoop();
     }
+    this.emitChange();
   }
 
   public startBgmIfAllowed(): void {
     this.ensureContext();
     this.preloadAll();
     this.bgmRunning = true;
-    if (this.sfxEnabled && this.bgmEnabled) {
+    if (this.bgmEnabled && this.bgmVolume > 0 && this.masterVolume > 0) {
       this.startBgmLoop();
     }
   }
@@ -269,7 +425,7 @@ class SoundEngine {
     delayMs: number,
     exclusive: boolean
   ): void {
-    if (!this.sfxEnabled) return;
+    if (!this.sfxEnabled || this.masterVolume <= 0 || this.sfxVolume <= 0) return;
     if (exclusive) {
       this.stopExpressionSfx();
     }
@@ -277,10 +433,10 @@ class SoundEngine {
     source.buffer = buffer;
 
     const gain = ctx.createGain();
-    gain.gain.value = Math.max(0, Math.min(1.5, volume));
+    gain.gain.value = Math.max(0, Math.min(1.4, volume));
 
     source.connect(gain);
-    gain.connect(this.masterGain ?? ctx.destination);
+    gain.connect(this.sfxBusGain ?? this.masterGain ?? ctx.destination);
 
     if (exclusive) {
       this.activeExpressionSource = source;
@@ -296,7 +452,14 @@ class SoundEngine {
   }
 
   private playHtmlFallback(name: SfxName, volume: number, delayMs: number, exclusive: boolean): void {
-    if (!this.sfxEnabled || typeof window === 'undefined') return;
+    if (!this.sfxEnabled || this.masterVolume <= 0 || this.sfxVolume <= 0 || typeof window === 'undefined') {
+      return;
+    }
+
+    const effectiveVol = Math.max(
+      0,
+      Math.min(1, volume * (this.masterVolume / 100) * (this.sfxVolume / 100))
+    );
 
     const run = () => {
       if (!this.sfxEnabled) return;
@@ -305,7 +468,7 @@ class SoundEngine {
           this.stopExpressionSfx();
         }
         const audio = new Audio(SFX_URLS[name]);
-        audio.volume = Math.max(0, Math.min(1, volume));
+        audio.volume = effectiveVol;
         if (exclusive) {
           this.activeExpressionHtmlAudio = audio;
         }
@@ -322,12 +485,10 @@ class SoundEngine {
     }
   }
 
-  /**
-   * Plays a loud, mastered comedy MP3 clip via Web Audio API AudioBufferSourceNode
-   * (zero delay, zero autoplay drops) with automatic HTMLAudio fallback.
-   */
-  public playClip(name: SfxName, volume = 0.95, delayMs = 0, exclusive = false): void {
-    if (!this.sfxEnabled || typeof window === 'undefined') return;
+  public playClip(name: SfxName, volume = 0.9, delayMs = 0, exclusive = false): void {
+    if (!this.sfxEnabled || this.masterVolume <= 0 || this.sfxVolume <= 0 || typeof window === 'undefined') {
+      return;
+    }
     this.preloadAll();
 
     const ctx = this.ensureContext();
@@ -354,7 +515,6 @@ class SoundEngine {
       return;
     }
 
-    // Buffer still downloading on very first click — decode & play immediately (or fallback to HTMLAudio)
     void this.loadBuffer(name).then((buf) => {
       if (buf) {
         playWithBuffer(buf);
@@ -373,133 +533,144 @@ class SoundEngine {
   // ==================== UI & GAME EVENT SFX ====================
 
   public playClick(): void {
-    this.playClip('pop_click', 0.78);
+    this.playClip('pop_click', 0.72);
   }
 
   public playHoverPop(): void {
-    this.playClip('bubble_pop', 0.5);
+    this.playClip('bubble_pop', 0.45);
   }
 
   public playOptionLock(): void {
-    this.playClip('pop_click', 0.82);
+    this.playClip('pop_click', 0.78);
   }
 
   public playCharacterPop(): void {
-    // Crisp cartoon slap hits right on entrance; signature expression SFX follows cleanly
-    this.playClip('slap', 0.78, 10);
+    this.playClip('slap', 0.75, 10);
   }
 
   public playCorporateApproved(): void {
-    this.playClip('ding', 0.98, 0);
-    this.playClip('yay_cheer', 0.96, 150, true);
+    this.playClip('ding', 0.92, 0);
+    this.playClip('yay_cheer', 0.92, 150, true);
   }
 
   public playLogicalWrong(): void {
-    this.playClip('slap', 0.82, 0);
+    this.playClip('slap', 0.78, 0);
   }
 
   public playTransition(): void {
-    this.playClip('whistle_zing', 0.65);
+    this.playClip('whistle_zing', 0.6);
   }
 
   public playAchievement(): void {
-    this.playClip('ding', 0.92, 0);
-    this.playClip('yay_cheer', 0.98, 160, true);
+    this.playClip('ding', 0.88, 0);
+    this.playClip('yay_cheer', 0.94, 160, true);
   }
 
-  /**
-   * Plays the loud, unmistakable comedy MP3 SFX for each of the 12 expressions & poses!
-   */
   public playExpressionCue(expression: ExpressionId): void {
     switch (expression) {
       case 'laughing':
-        this.playClip('haha', 1.15, 110, true);
+        this.playClip('haha', 1.05, 110, true);
         break;
       case 'sarcastic_smirk':
-        this.playClip(this.pickVariant(['quack_huh', 'vine_boom', 'boing']), 0.96, 120, true);
+        this.playClip(this.pickVariant(['quack_huh', 'vine_boom', 'boing']), 0.92, 120, true);
         break;
       case 'shocked':
-        this.playClip(this.pickVariant(['oh_no_sting', 'comic_yelp']), 0.98, 100, true);
+        this.playClip(this.pickVariant(['oh_no_sting', 'comic_yelp']), 0.94, 100, true);
         break;
       case 'funny_angry':
-        this.playClip(this.pickVariant(['aye_shout', 'comic_yelp']), 0.96, 110, true);
+        this.playClip(this.pickVariant(['aye_shout', 'comic_yelp']), 0.92, 110, true);
         break;
       case 'facepalm':
-        this.playClip(this.pickVariant(['sad_drama', 'sad_fail']), 0.96, 120, true);
+        this.playClip(this.pickVariant(['sad_drama', 'sad_fail']), 0.92, 120, true);
         break;
       case 'thinking':
-        this.playClip('crickets', 0.95, 130, true);
+        this.playClip('crickets', 0.9, 130, true);
         break;
       case 'sipping_tea':
-        this.playClip('ga_pa_da', 0.98, 110, true);
+        this.playClip('ga_pa_da', 0.94, 110, true);
         break;
       case 'clapping_sarcastic':
-        this.playClip(this.pickVariant(['boing', 'giggle']), 0.96, 120, true);
+        this.playClip(this.pickVariant(['boing', 'giggle']), 0.92, 120, true);
         break;
       case 'mic_drop_cool':
-        this.playClip('vine_boom', 1.0, 90, true);
+        this.playClip('vine_boom', 0.96, 90, true);
         break;
       case 'evil_plotting':
-        this.playClip('evil_laugh', 0.98, 110, true);
+        this.playClip('evil_laugh', 0.94, 110, true);
         break;
       case 'checking_watch':
-        this.playClip('tiptoe_rush', 0.95, 110, true);
+        this.playClip('tiptoe_rush', 0.9, 110, true);
         break;
       case 'celebrating_hype':
-        this.playClip('yay_cheer', 0.98, 100, true);
+        this.playClip('yay_cheer', 0.94, 100, true);
         break;
     }
   }
 
-  // ==================== OPTIONAL QUIRKY AGENCY BACKGROUND GROOVE ====================
+  // ==================== CONTINUOUS SUBTLE LO-FI STUDIO AMBIENT BGM ====================
 
   private startBgmLoop(): void {
     if (this.bgmTimer !== null || typeof window === 'undefined') return;
     this.ensureContext();
+    this.syncGainNodes();
 
-    const bassPattern = [
-      130.81, 0, 164.81, 0, 196.0, 0, 164.81, 0,
-      146.83, 0, 174.61, 0, 196.0, 0, 146.83, 0,
-    ];
-    const pluckPattern = [
-      523.25, 0, 0, 659.25, 0, 587.33, 523.25, 0,
-      587.33, 0, 659.25, 0, 783.99, 0, 659.25, 0,
+    // Soft, chill lo-fi studio Rhodes chord progression (Fmaj7 -> Em7 -> Dm7 -> Cmaj7)
+    const chords: number[][] = [
+      [174.61, 220.0, 261.63, 329.63], // Fmaj7
+      [164.81, 196.0, 246.94, 293.66], // Em7
+      [146.83, 174.61, 220.0, 261.63], // Dm7
+      [130.81, 196.0, 246.94, 329.63], // Cmaj7
     ];
 
-    this.bgmTimer = window.setInterval(() => {
-      if (!this.sfxEnabled || !this.bgmEnabled) return;
+    const triggerPadChord = () => {
+      if (!this.bgmEnabled || this.bgmVolume <= 0 || this.masterVolume <= 0) return;
       const ctx = this.ensureContext();
       if (!ctx || ctx.state !== 'running') return;
 
-      const idx = this.bgmStep % bassPattern.length;
-      const bass = bassPattern[idx];
-      const pluck = pluckPattern[idx];
+      const chord = chords[this.bgmChordStep % chords.length];
+      this.bgmChordStep++;
 
-      if (bass > 0) this.playSoftBgmNote(ctx, bass, 0.16, 'triangle', 0.032);
-      if (pluck > 0) this.playSoftBgmNote(ctx, pluck, 0.11, 'sine', 0.022);
-      this.bgmStep++;
-    }, 275);
+      chord.forEach((freq, idx) => {
+        // Gentle strum stagger + velvety 2.4s overlapping sine/triangle pad
+        this.playSubtlePadTone(
+          ctx,
+          freq,
+          2.6,
+          idx === 0 ? 'triangle' : 'sine',
+          idx === 0 ? 0.042 : 0.022,
+          idx * 0.045
+        );
+      });
+    };
+
+    // Start gently immediately, then softly crossfade chords every 2.2 seconds continuously
+    triggerPadChord();
+    this.bgmTimer = window.setInterval(triggerPadChord, 2200);
   }
 
-  private playSoftBgmNote(
+  private playSubtlePadTone(
     ctx: AudioContext,
     freq: number,
     dur: number,
     type: OscillatorType,
-    vol: number
+    peakGain: number,
+    delaySec: number
   ): void {
-    const now = ctx.currentTime;
+    const start = ctx.currentTime + delaySec;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.frequency.setValueAtTime(freq, start);
+
+    // Ultra-smooth ambient envelope (slow 0.45s fade-in, silky release — zero clicks or harshness)
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(peakGain, start + 0.45);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
     osc.connect(gain);
-    gain.connect(this.masterGain ?? ctx.destination);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
+    gain.connect(this.bgmBusGain ?? this.masterGain ?? ctx.destination);
+    osc.start(start);
+    osc.stop(start + dur + 0.05);
   }
 
   private stopBgmLoop(): void {
