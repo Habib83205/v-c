@@ -13,6 +13,7 @@ const __dirname = path.dirname(__filename);
 
 export function createApp(config: AppConfig = loadConfig(), gameService?: GameService) {
   const app = express();
+  app.set('trust proxy', 1);
   const service = gameService ?? new GameService(config);
 
   app.use(
@@ -33,15 +34,25 @@ export function createApp(config: AppConfig = loadConfig(), gameService?: GameSe
   );
 
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin) return callback(null, true);
-        if (config.corsOrigins.includes(origin) || config.corsOrigins.includes('*')) {
-          return callback(null, true);
+    cors((req, callback) => {
+      const origin = req.headers.origin;
+      if (!origin) {
+        return callback(null, { origin: true, methods: ['GET', 'POST'] });
+      }
+      let isSameHost = false;
+      try {
+        const reqHost = (req.headers['x-forwarded-host'] || req.headers.host || '').toString();
+        if (reqHost && new URL(origin).host === reqHost) {
+          isSameHost = true;
         }
-        return callback(null, false);
-      },
-      methods: ['GET', 'POST'],
+      } catch {
+        isSameHost = false;
+      }
+      const allowed =
+        isSameHost ||
+        config.corsOrigins.includes(origin) ||
+        config.corsOrigins.includes('*');
+      return callback(null, { origin: allowed, methods: ['GET', 'POST'] });
     })
   );
 
@@ -49,14 +60,17 @@ export function createApp(config: AppConfig = loadConfig(), gameService?: GameSe
 
   app.use('/api', createGameRouter(config, service));
 
-  // Serve built frontend in production when client/dist exists
-  const candidateClientDistPaths = [
-    ...(process.env.VNC_CLIENT_DIST ? [path.resolve(process.env.VNC_CLIENT_DIST)] : []),
-    path.resolve(__dirname, '..', '..', 'client', 'dist'),
-    path.resolve(__dirname, '..', '..', '..', '..', 'client', 'dist'),
-    path.resolve(process.cwd(), 'client', 'dist'),
-    path.resolve(process.cwd(), '..', 'client', 'dist'),
-  ];
+  // Serve built frontend in local/desktop production when client/dist exists
+  // (On Vercel, client/dist is served directly from Edge CDN, keeping the API function tiny.)
+  const candidateClientDistPaths = process.env.VERCEL
+    ? []
+    : [
+        ...(process.env.VNC_CLIENT_DIST ? [path.resolve(process.env.VNC_CLIENT_DIST)] : []),
+        path.resolve(__dirname, '..', '..', 'client', 'dist'),
+        path.resolve(__dirname, '..', '..', '..', '..', 'client', 'dist'),
+        path.resolve(process.cwd(), 'client', 'dist'),
+        path.resolve(process.cwd(), '..', 'client', 'dist'),
+      ];
 
   const clientDistPath = candidateClientDistPaths.find((p) =>
     fs.existsSync(path.join(p, 'index.html'))

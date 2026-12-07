@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -177,10 +178,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  // Store lightweight runtime cache/history in VNC_DATA_DIR (for desktop .exe) or server/data/runtime
+  // Automatically allow same-project Vercel deployment origins
+  for (const host of [env.VERCEL_URL, env.VERCEL_PROJECT_PRODUCTION_URL]) {
+    if (host) {
+      const origin = host.startsWith('http') ? host : `https://${host}`;
+      if (!corsOrigins.includes(origin)) corsOrigins.push(origin);
+    }
+  }
+
+  // Store lightweight runtime cache/history in VNC_DATA_DIR (desktop .exe),
+  // /tmp on read-only Vercel Serverless Functions, or server/data/runtime locally
   const dataDir = env.VNC_DATA_DIR
     ? path.resolve(env.VNC_DATA_DIR)
-    : path.resolve(__dirname, '..', '..', 'data', 'runtime');
+    : env.VERCEL
+      ? path.join(os.tmpdir(), 'vnc-runtime')
+      : path.resolve(__dirname, '..', '..', 'data', 'runtime');
 
   return {
     port: parseIntClamped(env.PORT, 3001, 1024, 65535),

@@ -92,6 +92,23 @@ export function App() {
     });
   }, []);
 
+  // Keep browser document.title crisp across game screens for SEO & tab clarity
+  useEffect(() => {
+    const titleByPhase: Record<GamePhase, string> = {
+      welcome: 'V&C.exe — Talent installed. Opportunity pending. | Banglish Agency Satire Quiz',
+      onboarding: 'Agency Onboarding | V&C.exe',
+      id_card: 'Official Agency ID Card | V&C.exe',
+      profile: 'Studio Profile & Badges | V&C.exe',
+      loading: 'Preparing Fresh Questions... | V&C.exe',
+      question: session
+        ? `Q${currentIndex + 1}/${session.questions.length} · Agency Quiz | V&C.exe`
+        : 'Agency Quiz | V&C.exe',
+      reaction: `${activeCharacter.satireName} Reacts | V&C.exe`,
+      result: 'Front-Page Roast Edition | V&C.exe',
+    };
+    document.title = titleByPhase[phase];
+  }, [phase, currentIndex, session, activeCharacter]);
+
   const handleToggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
       const next = !prev;

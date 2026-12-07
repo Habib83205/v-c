@@ -1,0 +1,27 @@
+{
+  "name": "V&C.exe — Talent installed. Opportunity pending.",
+  "short_name": "V&C.exe",
+  "description": "AI-powered interactive Banglish satirical quiz game about graphic designer life in a Dhaka creative agency.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#140E24",
+  "theme_color": "#140E24",
+  "lang": "bn",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
