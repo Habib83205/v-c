@@ -531,7 +531,7 @@ export function ProfileScreen({
                 accent: 'bg-white/95',
               },
               {
-                label: 'Close Calls (70–90%)',
+                label: 'Close Calls',
                 val: String(profile.progress.closeMatchTotal ?? 0),
                 accent: 'bg-white/95',
               },
@@ -564,11 +564,6 @@ export function ProfileScreen({
               <span className="text-[#FFC93C]">বড় সাহেব +500</span> +{' '}
               <span className="text-[#2EC4B6]">ছোট সাহেব +250</span> ={' '}
               <span className="text-[#B8EA14]">750 PTS</span>
-            </span>
-            <span className="text-[#D4D4D8]">
-              Earn: <span className="text-[#2EC4B6]">3x</span> · Close (70–90%):{' '}
-              <span className="text-[#B8EA14]">1.2x</span> · Wrong:{' '}
-              <span className="text-[#FF5A36]">-45 PTS</span>
             </span>
           </div>
         </div>

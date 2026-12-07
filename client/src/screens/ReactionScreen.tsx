@@ -100,9 +100,6 @@ export function ReactionScreen({
                       ? `+${xpAward.pointsDelta} PTS`
                       : `${xpAward.pointsDelta} PTS`}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-[#18181B] text-white text-[10px]">
-                    {xpAward.multiplierLabel}
-                  </span>
                 </motion.div>
               </>
             )}
@@ -185,12 +182,12 @@ export function ReactionScreen({
                       {isMiracleRight ? (
                         <>
                           <Sparkles className="w-3 h-3" />
-                          3x Win!
+                          Approved!
                         </>
                       ) : xpAward?.outcomeType === 'close_match' ? (
                         <>
                           <Sparkles className="w-3 h-3" />
-                          {xpAward.closenessPercent}% Close · 1.2x
+                          Close Call
                         </>
                       ) : (
                         <>

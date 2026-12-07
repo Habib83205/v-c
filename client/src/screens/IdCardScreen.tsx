@@ -588,7 +588,7 @@ export function IdCardScreen({
             </div>
             <div className="font-mono text-[10px] text-[#A1A1AA] flex flex-wrap items-center justify-between gap-1 pt-0.5 border-t border-white/15">
               <span>Total Signup Grant: +{TOTAL_SIGNUP_GRANT} PTS</span>
-              <span className="text-[#B8EA14]">3x Earn · 1.2x Close (70–90%) · -45 Wrong</span>
+              <span className="text-[#B8EA14]">V&amp;C.exe Agency Wallet</span>
             </div>
           </div>
 
