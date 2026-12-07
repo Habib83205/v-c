@@ -299,7 +299,7 @@ export async function requestAchievement(req: AchievementRequest): Promise<Achie
           ? 'Legendary Agency Glitch Survivor'
           : '10/10 Roasted Agency Shohid',
       rankTag:
-        req.approvedCount > 0 ? 'RANK SSS · IMPOSSIBLE' : 'RANK ROAST · CERTIFIED DELULU',
+        req.approvedCount > 0 ? 'RANK SSS · IMPOSSIBLE' : 'RANK ROAST · CERTIFIED AGENCY SHOHID',
       description:
         req.approvedCount > 0
           ? 'অবিশ্বাস্য!! তুই সত্যিই এজেন্সি অ্যাপ্রুভাল জিতে নিয়েছিস! বড় সাহেব এখন সিসিটিভি চেক করছে!'

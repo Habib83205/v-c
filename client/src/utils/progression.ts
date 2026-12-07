@@ -121,13 +121,13 @@ const PRESTIGE_TIERS: PrestigeTier[] = [
   { name: 'Boli-r Patha', primary: '#FF5A36', secondary: '#FFF1EC', text: '#18181B', emblem: 'shield', roastPrefix: 'Unpaid' },
   { name: 'Resize Mazdoor', primary: '#2EC4B6', secondary: '#ECFEFB', text: '#18181B', emblem: 'hex', roastPrefix: 'Sleep-Deprived' },
   { name: 'Revision Victim', primary: '#FFC93C', secondary: '#FFF9E5', text: '#18181B', emblem: 'star', roastPrefix: 'Ctrl+Z Addicted' },
-  { name: 'Delulu Creative', primary: '#3B82F6', secondary: '#EFF6FF', text: '#18181B', emblem: 'diamond', roastPrefix: 'Behance-Delulu' },
+  { name: 'Swapnobaj Creative', primary: '#3B82F6', secondary: '#EFF6FF', text: '#18181B', emblem: 'diamond', roastPrefix: 'Overconfident' },
   { name: 'Cha-Chakra Regular', primary: '#8B5CF6', secondary: '#F3E8FF', text: '#18181B', emblem: 'seal', roastPrefix: 'Cha-Fuelled' },
   { name: 'Final_v99 Ghost', primary: '#EC4899', secondary: '#FCE7F3', text: '#18181B', emblem: 'bolt', roastPrefix: 'Revision-Proof' },
   { name: 'Freepik Royalty', primary: '#F59E0B', secondary: '#FEF3C7', text: '#18181B', emblem: 'prism', roastPrefix: 'Client-Traumatized' },
   { name: 'Agency Shohid', primary: '#10B981', secondary: '#D1FAE5', text: '#18181B', emblem: 'laurel', roastPrefix: 'Overtime-Immortal' },
   { name: 'Roast-Proof Boss', primary: '#E11D48', secondary: '#FFE4E6', text: '#18181B', emblem: 'crown', roastPrefix: 'No-Increment' },
-  { name: 'Supreme Delulu', primary: '#18181B', secondary: '#FEF08A', text: '#18181B', emblem: 'mythic', roastPrefix: 'God-Tier' },
+  { name: 'Supreme Legend', primary: '#18181B', secondary: '#FEF08A', text: '#18181B', emblem: 'mythic', roastPrefix: 'God-Tier' },
 ];
 
 /**
@@ -199,7 +199,7 @@ export function getMilestoneBadge(level: number): MilestoneBadge {
     return {
       level: 999,
       serial: '#100',
-      title: 'Ultimate Agency Delulu God',
+      title: 'Ultimate Agency Roast King',
       banglaSubtitle: 'লেভেল ৯৯৯!! এত রোস্ট হজম করে তুই নিজেই এখন বড় সাহেবেরও বড় সাহেব!',
       tierName: 'MAX LEVEL · MYTHIC ROASTEE',
       tierIndex: 9,

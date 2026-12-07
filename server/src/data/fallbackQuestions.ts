@@ -1704,7 +1704,7 @@ export const OFFLINE_FALLBACK_QUESTIONS: QuizQuestion[] = [
         id: 'B',
         text: 'উনি গোপনে তোর প্রতিভায় মুগ্ধ হয়েছেন',
         reaction: {
-          dialogue: 'Delulu-রও একটা লিমিট থাকে ভাই! উনি তো আসলে ফন্ট সাইজ বড় করার কথা ভাবছেন!',
+          dialogue: 'স্বপ্ন দেখারও একটা লিমিট থাকে ভাই! উনি তো আসলে ফন্ট সাইজ বড় করার কথা ভাবছেন!',
           expression: 'sipping_tea',
         },
       },
@@ -1760,7 +1760,7 @@ export const OFFLINE_FALLBACK_QUESTIONS: QuizQuestion[] = [
         id: 'D',
         text: 'ভাববি হয়তো বোনাস দেওয়ার জন্য ফোন করেছে',
         reaction: {
-          dialogue: 'শুক্রবারে বোনাস দেওয়ার ফোন? ভাই, তোর ডেলুলু লেভেল এখন ৯৯৯ ক্রস করে গেছে!',
+          dialogue: 'শুক্রবারে বোনাস দেওয়ার ফোন? ভাই, তোর দিবাস্বপ্নের লেভেল এখন ৯৯৯ ক্রস করে গেছে!',
           expression: 'facepalm',
         },
       },
@@ -2304,7 +2304,7 @@ export const OFFLINE_FALLBACK_QUESTIONS: QuizQuestion[] = [
         id: 'B',
         text: 'তৎক্ষণাৎ আজকের সবচেয়ে বড় ক্লায়েন্ট তোর নামে লিখে দেবেন',
         reaction: {
-          dialogue: 'স্বপ্ন দেখা ফ্রি, কিন্তু এত হাই-ডোজ ডেলুলু স্বাস্থ্যের জন্য ক্ষতিকর ভাই!',
+          dialogue: 'স্বপ্ন দেখা ফ্রি, কিন্তু এত হাই-ডোজ দিবাস্বপ্ন স্বাস্থ্যের জন্য ক্ষতিকর ভাই!',
           expression: 'shocked',
         },
       },
@@ -2536,7 +2536,7 @@ export const OFFLINE_FALLBACK_QUESTIONS: QuizQuestion[] = [
         id: 'A',
         text: 'তোকে পুরো ক্যাম্পেইনের লিড আর্ট ডিরেক্টর বানিয়ে দিলো',
         reaction: {
-          dialogue: 'তুই তো ভাই প্রতিদিন সকালবেলা Delulu সিরিয়াল খেয়ে অফিসে আসিস!',
+          dialogue: 'তুই তো ভাই প্রতিদিন সকালবেলা আকাশকুসুম স্বপ্ন খেয়ে অফিসে আসিস!',
           expression: 'laughing',
         },
       },
@@ -2602,8 +2602,8 @@ const OFFLINE_ACHIEVEMENT_TIERS: OfflineAchievementTier[] = [
         recommendedExpression: 'laughing',
       },
       {
-        title: 'Certified Delulu Designer',
-        rankTag: 'RANK DELULU · LOGIC OVERLOAD',
+        title: 'Certified Swapnobaj Designer',
+        rankTag: 'RANK ROAST · LOGIC OVERLOAD',
         description:
           'তুই এখনো ভাবিস ভালো পোর্টফোলিও আর কমন সেন্স দেখালে এজেন্সিতে বড় প্রজেক্ট পাবি! তোর এই মিষ্টি আশাবাদ দেখে চার সাহেব মিলে হাসতে হাসতে গড়াগড়ি খাচ্ছে!',
         statusLine: 'Talent: Installed | Opportunity: Error 404',

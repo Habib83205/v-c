@@ -26,9 +26,10 @@ export interface NewspaperSideStory {
 
 export interface NewspaperEdition {
   editionNumber: number;
+  mastheadName: string;
   mastheadLeft: string;
   mastheadRight: string;
-  mastheadAccent: string;
+  mastheadTagline: string;
   dateLineBn: string;
   priceLine: string;
   website: string;
@@ -54,22 +55,56 @@ export interface NewspaperEdition {
   mascotCharacter: CharacterDefinition;
 }
 
-const EDITION_COUNTER_KEY = 'vnc_newspaper_edition_idx_v1';
+const EDITION_COUNTER_KEY = 'vnc_newspaper_edition_idx_v2';
 
-const MASTHEADS: Array<{ left: string; right: string; accent: string }> = [
-  { left: 'দৈনিক', right: 'এজেন্সি', accent: 'V&C' },
-  { left: 'প্রথম', right: 'রোস্ট', accent: 'V&C' },
-  { left: 'দৈনিক', right: 'পিক্সেল', accent: 'V&C' },
-  { left: 'ডিজাইন', right: 'কণ্ঠ', accent: 'V&C' },
+/**
+ * Authentic Bangladeshi national broadsheet-inspired masthead names.
+ */
+const MASTHEADS: Array<{
+  left: string;
+  right: string;
+  tagline: string;
+  website: string;
+}> = [
+  {
+    left: 'দৈনিক',
+    right: 'বাংলাদেশ',
+    tagline: 'সত্যের সন্ধানে নির্ভীক · ঢাকা সংস্করণ',
+    website: 'www.doinikbangladesh.news',
+  },
+  {
+    left: 'বাংলাদেশ',
+    right: 'প্রতিদিন',
+    tagline: 'সর্বাধিক পঠিত বাংলা দৈনিক · ঢাকা',
+    website: 'www.bangladeshprotidin.news',
+  },
+  {
+    left: 'দৈনিক',
+    right: 'করতোয়া',
+    tagline: 'বগুড়া ও ঢাকা সংস্করণ · প্রতিদিনের কাগজ',
+    website: 'www.doinikkorotoya.news',
+  },
+  {
+    left: 'দৈনিক',
+    right: 'আজকের বাংলা',
+    tagline: 'স্বাধীন সংবাদপত্র · ঢাকা সংস্করণ',
+    website: 'www.ajkerbangla.news',
+  },
+  {
+    left: 'দৈনিক',
+    right: 'কালবেলা',
+    tagline: 'দিনের শেষে আসল খবর · ঢাকা',
+    website: 'www.doinikkalbela.news',
+  },
 ];
 
 const REPORTER_BYLINES = [
-  'নিজস্ব প্রতিবেদক · কারওয়ান বাজার ডেস্ক',
-  'সিনিয়র রোস্ট করেসপন্ডেন্ট · বনানী',
-  'বিশেষ প্রতিনিধি · গুলশান-২ এজেন্সি বিট',
+  'নিজস্ব প্রতিবেদক · কারওয়ান বাজার, ঢাকা',
+  'সিনিয়র স্টাফ রিপোর্টার · বনানী ডেস্ক',
+  'বিশেষ প্রতিনিধি · গুলশান-২',
   'রাত ৩টার ডেস্ক রিপোর্টার · ধানমন্ডি',
-  'ক্রিয়েটিভ ক্রাইসিস রিপোর্টার · উত্তরা',
-  'চা-চক্র ব্যুরো চিফ · মহাখালী',
+  'ক্রিয়েটিভ বিট করেসপন্ডেন্ট · উত্তরা',
+  'ব্যুরো চিফ · মহাখালী এজেন্সি জোন',
 ];
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -145,90 +180,95 @@ interface StoryCtx {
 const MAIN_STORY_TEMPLATES: MainStoryTemplate[] = [
   {
     breakingTag: 'ব্রেকিং নিউজ',
-    headline: (c) => `${c.name}-এর টানা ${toBanglaDigits(c.totalQ)} রাউন্ডে ঐতিহাসিক রোস্ট হজম`,
+    headline: (c) =>
+      `বিকাল ৫:১৫-তে অফিস ছাড়তে গিয়ে হাতেনাতে ধরা খেলেন ${c.name}, বড় সাহেবের জরুরি তলব!`,
     subhead: (c) =>
-      `${c.designation} পদে কর্মরত ${c.name} একাই সামলালেন ৪ সাহেবের জেরা! অর্জিত খেতাব "${c.rankTitle}", নেট পয়েন্ট ${c.pointsDelta >= 0 ? `+${c.pointsDelta}` : c.pointsDelta} PTS।`,
+      `${c.designation} ${c.name} ব্যাগ কাঁধে নিতেই ৫:১৪-তে এলো "মাত্র ৫ মিনিটের আর্জেন্ট চেঞ্জ"! সেশন শেষে ব্যালেন্স দাঁড়িয়েছে ${c.totalPoints} PTS।`,
     lead: (c) =>
-      `রাজধানীর ক্রিয়েটিভ এজেন্সি পাড়ায় আজ তোলপাড়! ${c.name} (${c.designation}) টানা ${toBanglaDigits(c.totalQ)}টি জটিল এজেন্সি প্রশ্নের মুখোমুখি হয়ে ${c.pointsDelta >= 0 ? `+${c.pointsDelta} পয়েন্ট আয়` : `${c.pointsDelta} পয়েন্ট পেনাল্টি`} করেছেন।`,
-    col1Title: 'সাহেবদের প্রতিক্রিয়া',
+      `রাজধানীর ক্রিয়েটিভ এজেন্সি পাড়ায় আজ ব্যাপক চাঞ্চল্য! ${c.name} (${c.designation}) টানা ${toBanglaDigits(c.totalQ)} রাউন্ড সাহেবদের কঠিন জেরার মুখে পড়ে ${c.pointsDelta >= 0 ? `+${c.pointsDelta} পয়েন্ট` : `${c.pointsDelta} পয়েন্ট`} নিয়ে মাঠ ছেড়েছেন।`,
+    col1Title: 'সাহেবদের জরুরি প্রতিক্রিয়া',
     col1Body: (c) =>
-      `ঘটনাস্থলে উপস্থিত ${c.bossName} সাংবাদিকদের জানান, "${c.name}-এর পোর্টফোলিও বেশ ভালো, তবে বড় প্রজেক্ট পেতে হলে আরও দু-চার কোয়ার্টার ধৈর্য ধরতে হবে।" এদিকে টিম গ্রুপে ফ্রি সিঙ্গাড়া নিয়েও চলছে তুমুল জল্পনা।`,
+      `ঘটনাস্থলে উপস্থিত ${c.bossName} সাংবাদিকদের জানান, "${c.name}-এর পোর্টফোলিও বেশ ভালো, তবে ৫:১৫-তে ছুটি চাইতে হলে আগে ৩২টা সাইজে ব্যানার রিসাইজ করে দিতে হবে।" এদিকে টিম গ্রুপে ফ্রি সিঙ্গাড়া নিয়েও চলছে তুমুল জল্পনা।`,
     col2Title: 'পয়েন্ট ও লেভেল হিসাব',
     col2Body: (c) =>
-      `এই সেশনে +${c.xpEarned} XP অর্জন করে বর্তমানে লেভেল ${toBanglaDigits(c.level)}-এ পৌঁছেছেন তিনি। তার মোট অ্যাকাউন্ট ব্যালেন্স এখন ${c.totalPoints} PTS। অফিসের HR জানিয়েছে, প্রমোশন আপাতত পেন্ডিং ফোল্ডারেই থাকবে।`,
+      `এই সেশনে +${c.xpEarned} XP অর্জন করে বর্তমানে লেভেল ${toBanglaDigits(c.level)}-এ উঠেছেন তিনি। তার অ্যাকাউন্টে এখন মোট ${c.totalPoints} PTS জমা আছে। তবে ইনক্রিমেন্টের ফাইল আপাতত "নেক্সট কোয়ার্টার" ফোল্ডারেই বন্দি।`,
     col3Quote: (c) => `“${c.coping}—এটাই আমার টিকে থাকার একমাত্র অস্ত্র!”`,
     col3Body: (c) =>
-      `বিশেষজ্ঞদের মতে, লজিক্যাল উত্তর দিয়েও টিকে থাকা চাট্টিখানি কথা নয়। ৫টা ১৫-তে অফিস ছাড়ার স্বপ্ন থাকলেও আজকের পারফরম্যান্সে ${c.name} পুরো ফ্লোরে আলোচনার কেন্দ্রবিন্দু।`,
-    caption: (c) => `এজেন্সি ফ্লোর থেকে সরাসরি: ${c.name} (${c.designation}) · LV.${c.level} · ${c.totalPoints} PTS`,
-  },
-  {
-    breakingTag: 'বিশেষ প্রতিবেদন',
-    headline: (c) => `৫:১৫-র আগেই ${c.name}-এর ফাইল ক্র্যাশ ও লাইভ রোস্ট ভাইরাল!`,
-    subhead: (c) =>
-      `বড় ও ছোট সাহেবের যৌথ রিভিউ বোর্ডে "${c.rankTitle}" টাইটেল অর্জন! ব্যালেন্স দাঁড়িয়েছে ${c.totalPoints} PTS-এ।`,
-    lead: (c) =>
-      `এক অভাবনীয় নাটকীয়তায় আজকের এজেন্সি কুইজ শেষ হলো। ${c.name} একের পর এক লজিক্যাল উত্তর দেওয়ার চেষ্টা করলেও এজেন্সি সিস্টেমের কাছে ${c.pointsDelta >= 0 ? `+${c.pointsDelta} PTS` : `${c.pointsDelta} PTS`} নিয়ে মাঠ ছাড়তে হয়েছে।`,
-    col1Title: 'ফ্লোরের ভেতরের খবর',
-    col1Body: (c) =>
-      `প্রত্যক্ষদর্শীরা জানান, ${c.name} প্রতিটি প্রশ্নে আত্মবিশ্বাসের সঙ্গে ক্লিক করছিলেন। কিন্তু ${c.bossName} চায়ের কাপ হাতে হাসতে হাসতে বলেন, "কাজটা তো ব্রিফ আসার আগেই আরেকজনকে অ্যাসাইন হয়ে গেছে ভাই!"`,
-    col2Title: 'ট্যালেন্ট বনাম সুযোগ',
-    col2Body: (c) =>
-      `বর্তমানে লেভেল ${toBanglaDigits(c.level)}-এ অবস্থানরত ${c.name}-এর খাতায় যোগ হয়েছে +${c.xpEarned} XP। তবে সিনিয়র ডিজাইনারদের মতে, ৩২ সাইজে ব্যানার রিসাইজ না করা পর্যন্ত আসল প্রমোশন মেলে না।`,
-    col3Quote: () => `“লোগো আরও ২০০% বড় করলেই নাকি সব ঠিক হয়ে যাবে!”`,
-    col3Body: (c) =>
-      `এজেন্সির ক্যান্টিনে এক কাপ দুধ-চা হাতে বসে ${c.name} জানিয়েছেন, "${c.coping}" ফর্মুলা মেনে তিনি আগামী রাউন্ডে আবারও ফিরে আসবেন।`,
-    caption: (c) => `ফাইল ছবি: ${c.name}, ${c.designation} — নতুন ব্যাজ ও পয়েন্ট হিসাবের পর।`,
+      `বিশেষজ্ঞদের মতে, এতগুলো রোস্ট হজম করেও ফ্লোরে টিকে থাকা চাট্টিখানি কথা নয়। ৫টা ১৫-র স্বপ্ন বুকে নিয়েই ${c.name} আগামী রাউন্ডে আবার লড়বেন বলে জানিয়েছেন।`,
+    caption: (c) => `বিশেষ ছবি: ${c.name} (${c.designation}) — এজেন্সি ফ্লোরে চা হাতে রোস্ট হজমের পর।`,
   },
   {
     breakingTag: 'শীর্ষ সংবাদ',
-    headline: (c) => `‘${c.rankTitle}’ খেতাবে ভূষিত ${c.name}, অফিসে চা-সিঙ্গাড়া উৎসব`,
+    headline: (c) =>
+      `ক্লায়েন্ট বলল “লোগো ৩০০% বড় করো”—অজ্ঞান হয়ে ফ্লোরে লুটিয়ে পড়লেন ${c.name}!`,
     subhead: (c) =>
-      `ক্লায়েন্ট রিভিশন আর প্রজেক্ট পলিটিক্স পেরিয়ে লেভেল ${toBanglaDigits(c.level)}! সেশন স্কোর ${c.pointsDelta >= 0 ? `+${c.pointsDelta}` : c.pointsDelta} PTS ও +${c.xpEarned} XP।`,
+      `ফন্ট সাইজ আর "একটু পপ করুক" ফিডব্যাকের চাপে নাটকীয় পরিস্থিতি! লেভেল ${toBanglaDigits(c.level)}-এ পৌঁছে ${c.name}-এর সঞ্চয় এখন ${c.totalPoints} PTS।`,
     lead: (c) =>
-      `ঢাকার ডিজাইন কমিউনিটিতে নতুন রেকর্ড গড়লেন ${c.name}! ${c.designation} হিসেবে টানা ${toBanglaDigits(c.totalQ)}টি চ্যালেঞ্জিং এজেন্সি পরিস্থিতির মোকাবিলা করে তিনি এখন সবার মুখে মুখে।`,
-    col1Title: 'ম্যানেজমেন্টের বক্তব্য',
+      `এক অভাবনীয় নাটকীয়তায় আজকের এজেন্সি সেশন শেষ হলো। ${c.name} বারবার ডিজাইন থিওরি আর গ্রিড অ্যালাইনমেন্ট বোঝানোর চেষ্টা করলেও সাহেবদের রোস্টের সামনে ${c.pointsDelta >= 0 ? `+${c.pointsDelta} PTS` : `${c.pointsDelta} PTS`} স্কোর নিয়ে ফিরতে হয়েছে।`,
+    col1Title: 'ফ্লোরের ভেতরের খবর',
     col1Body: (c) =>
-      `${c.bossName} এক সংক্ষিপ্ত প্রেস ব্রিফিংয়ে বলেন, "${c.name}-এর ডেডিকেশন প্রশংসনীয়। ইনক্রিমেন্টের বদলে আমরা তাকে আনলিমিটেড এক্সপোজার ও একটি ভার্চুয়াল তালি উপহার দিচ্ছি।"`,
+      `প্রত্যক্ষদর্শীরা জানান, ${c.name} প্রতিটি প্রশ্নে দারুণ আত্মবিশ্বাসে ক্লিক করছিলেন। কিন্তু ${c.bossName} চায়ের কাপে চুমুক দিয়ে হেসে বলেন, "ভাই, বড় প্রজেক্ট তো ব্রিফ আসার আগেই আরেকজনকে দেওয়া হয়ে গেছে!"`,
+    col2Title: 'ট্যালেন্ট বনাম সুযোগ',
+    col2Body: (c) =>
+      `বর্তমানে লেভেল ${toBanglaDigits(c.level)}-এ অবস্থানরত ${c.name}-এর খাতায় যোগ হয়েছে +${c.xpEarned} XP। সিনিয়র ডিজাইনারদের ভাষ্য, "Final_v29_Last.psd" সেভ না করা পর্যন্ত নাকি কেউ আসল এক্সপেরিয়েন্স পায় না।`,
+    col3Quote: () => `“আর্টবোর্ডের চেয়ে লোগো বড় হলেই নাকি ক্লায়েন্ট খুশি!”`,
+    col3Body: (c) =>
+      `ক্যান্টিনে এক কাপ দুধ-চা হাতে বসে ${c.name} জানিয়েছেন, "${c.coping}" ফর্মুলা মেনে তিনি আগামী রাউন্ডে আবারও পূর্ণ উদ্যমে ফিরে আসবেন।`,
+    caption: (c) => `ফাইল ছবি: ${c.name}, ${c.designation} · লেভেল ${toBanglaDigits(c.level)} · মোট ব্যালেন্স ${c.totalPoints} PTS।`,
+  },
+  {
+    breakingTag: 'বিশেষ প্রতিবেদন',
+    headline: (c) =>
+      `Ctrl+S ছাড়া ফটোশপ ক্র্যাশ: ${c.name}-এর কান্নায় ভারী পুরো এজেন্সি পাড়া!`,
+    subhead: (c) =>
+      `টানা ৩ ঘণ্টার কাজ উধাও হওয়ার পরও হাসিমুখে ${toBanglaDigits(c.totalQ)} প্রশ্নের মোকাবিলা! অর্জন +${c.xpEarned} XP ও নেট ${c.pointsDelta >= 0 ? `+${c.pointsDelta}` : c.pointsDelta} PTS।`,
+    lead: (c) =>
+      `ঢাকার ডিজাইন কমিউনিটিতে আজ আলোচনার শীর্ষে ${c.name}! ${c.designation} হিসেবে টানা ${toBanglaDigits(c.totalQ)}টি জটিল এজেন্সি পরিস্থিতির জবাব দিয়ে তিনি এখন পুরো অফিসের হট টপিক।`,
+    col1Title: 'ম্যানেজমেন্টের সান্ত্বনা',
+    col1Body: (c) =>
+      `${c.bossName} এক সংক্ষিপ্ত ব্রিফিংয়ে বলেন, "ব্যাপার না ${c.name}, দ্বিতীয়বার বানালে আরও দ্রুত আর সুন্দর হবে! আর কষ্টের পুরস্কার হিসেবে আমরা তোমাকে আনলিমিটেড এক্সপোজার ও একটি ভার্চুয়াল তালি দিচ্ছি।"`,
     col2Title: 'অর্থনৈতিক সমীক্ষা',
     col2Body: (c) =>
-      `সাইনআপ গ্র্যান্ট ও সেশনের পয়েন্ট মিলিয়ে ${c.name}-এর বর্তমান ব্যালেন্স ${c.totalPoints} PTS। বিশ্লেষকরা বলছেন, বড় সাহেবের মন জিততে পারলেই নাকি পয়েন্টের বৃষ্টি নামবে!`,
-    col3Quote: () => `“ফাইনাল_ভি৯৯_লাস্ট.পিএসডি এখনো সেভ করছি ভাই!”`,
+      `সাইনআপ গ্র্যান্ট ও সেশনের পয়েন্ট মিলিয়ে ${c.name}-এর বর্তমান ব্যালেন্স ${c.totalPoints} PTS। বিশ্লেষকরা বলছেন, বড় সাহেবের মন জিততে পারলেই নাকি সামনে পয়েন্টের বৃষ্টি নামবে!`,
+    col3Quote: () => `“র‍্যাম বাড়াবে না, কিন্তু ফাইল ৩ জিবি হলেই দোষ আমার!”`,
     col3Body: (c) =>
-      `সহকর্মীরা জানিয়েছেন, ${c.coping} অভ্যাসের কারণেই এত বড় রোস্টের পরও ${c.name}-এর মনোবল অটুট রয়েছে। পরবর্তী সেশনের জন্য ইতিমধ্যেই প্রস্তুতি শুরু!`,
-    caption: (c) => `সংবাদ সম্মেলনে ${c.name} (${c.designation}) · মোট ব্যালেন্স ${c.totalPoints} PTS।`,
+      `সহকর্মীরা জানিয়েছেন, ${c.coping} অভ্যাসের কারণেই এত বড় ঝড়ের পরও ${c.name}-এর মনোবল অটুট রয়েছে। পরবর্তী সেশনের জন্য ইতিমধ্যেই প্রস্তুতি শুরু!`,
+    caption: (c) => `সংবাদ সম্মেলনে ${c.name} (${c.designation}) · মোট সঞ্চয় ${c.totalPoints} PTS।`,
   },
   {
     breakingTag: 'এক্সক্লুসিভ',
-    headline: (c) => `এজেন্সি বোর্ডে ${c.name}-এর পারফরম্যান্সে হতবাক ৪ সাহেব!`,
+    headline: (c) =>
+      `ইনক্রিমেন্ট চেয়ে এক কাপ দুধ-চা ও দুটো সিঙ্গাড়া নিয়ে বাড়ি ফিরলেন ${c.name}!`,
     subhead: (c) =>
-      `ট্যালেন্ট ইনস্টলড থাকলেও সুযোগ এখনো পেন্ডিং—${c.designation} ${c.name} পেলেন "${c.rankTitle}" সম্মাননা।`,
+      `স্যালারি রিভিউ মিটিংয়ে ৪ সাহেবের ঐতিহাসিক রোস্ট! তবুও লেভেল ${toBanglaDigits(c.level)} অর্জন ও ব্যালেন্স ${c.totalPoints} PTS।`,
     lead: (c) =>
-      `আজ সকাল থেকেই এজেন্সির হোয়াটসঅ্যাপ গ্রুপে একটাই নাম—${c.name}! ${toBanglaDigits(c.totalQ)} প্রশ্নের অগ্নিপরীক্ষায় ${c.pointsDelta >= 0 ? `+${c.pointsDelta} PTS` : `${c.pointsDelta} PTS`} স্কোর করে নতুন আলোচনার জন্ম দিয়েছেন তিনি।`,
+      `আজ সকাল থেকেই অফিসের হোয়াটসঅ্যাপ গ্রুপে একটাই নাম—${c.name}! ${toBanglaDigits(c.totalQ)} প্রশ্নের অগ্নিপরীক্ষায় ${c.pointsDelta >= 0 ? `+${c.pointsDelta} PTS` : `${c.pointsDelta} PTS`} স্কোর করে নতুন আলোচনার জন্ম দিয়েছেন তিনি।`,
     col1Title: 'কী ঘটেছিল মিটিংয়ে?',
     col1Body: (c) =>
-      `মিটিং রুম সূত্রে জানা গেছে, ${c.bossName} প্রশ্ন ছুড়ে দেওয়ার সঙ্গে সঙ্গেই ${c.name} জবাব দেন। কিন্তু এজেন্সি লজিক অনুযায়ী প্রতিটি লজিক্যাল উত্তরই উল্টো রোস্টে রূপ নেয়!`,
+      `মিটিং রুম সূত্রে জানা গেছে, ${c.name} পারফরম্যান্স রিপোর্ট দেখাতেই ${c.bossName} মুচকি হেসে বললেন, "টাকা তো হাতের ময়লা ভাই, তুমি বরং মন দিয়ে ফ্যামিলি ভাইবে কাজ করো!"`,
     col2Title: 'ক্যারিয়ার পূর্বাভাস',
     col2Body: (c) =>
-      `লেভেল ${toBanglaDigits(c.level)}-এর এই যোদ্ধা আজ পেয়েছেন +${c.xpEarned} XP। বর্তমান পয়েন্ট ${c.totalPoints} PTS। বড় প্রজেক্ট কবে হাতে আসবে—এই প্রশ্নে কর্তৃপক্ষ নীরবতা পালন করেছে।`,
-    col3Quote: () => `“বৃহস্পতিবার সন্ধ্যার আর্জেন্ট ব্রিফ আর ভয় পাই না!”`,
+      `লেভেল ${toBanglaDigits(c.level)}-এর এই যোদ্ধা আজ পেয়েছেন +${c.xpEarned} XP। বর্তমান পয়েন্ট ${c.totalPoints} PTS। বড় প্রজেক্ট কবে হাতে আসবে—এই প্রশ্নে কর্তৃপক্ষ চা খেতে চলে গেছে।`,
+    col3Quote: () => `“বেতন না বাড়লেও ডেজিগনেশনে ‘সিনিয়র’ বসিয়ে দিয়েছে!”`,
     col3Body: (c) =>
       `ডিজাইন ডেস্কের সিনিয়ররা একমত যে, ${c.coping} দক্ষতা থাকায় ${c.name} যেকোনো ১৪ নম্বর রিভিশন হাসিমুখে পার করতে সক্ষম।`,
-    caption: (c) => `এক্সক্লুসিভ ক্লিক: ${c.name} — অফিশিয়াল রোস্ট রিপোর্ট হাতে।`,
+    caption: (c) => `এক্সক্লুসিভ ক্লিক: ${c.name} — স্যালারি রিভিউ শেষে সিঙ্গাড়া হাতে।`,
   },
   {
-    breakingTag: 'হট টপিক',
-    headline: (c) => `${c.name}-এর পোর্টফোলিও দেখে মুগ্ধ এজেন্সি, কাজ পেলো অন্যজন!`,
+    breakingTag: 'ভাইরাল খবর',
+    headline: (c) =>
+      `Behance-এ আগুন পোর্টফোলিও, তবুও ${c.name}-এর কপালে জুটলো ৩২ সাইজের ব্যানার রিসাইজ!`,
     subhead: (c) =>
-      `${toBanglaDigits(c.totalQ)} প্রশ্নের ঝড় সামলে লেভেল ${toBanglaDigits(c.level)}-এ ${c.name} · ব্যালেন্স ${c.totalPoints} PTS · টাইটেল: ${c.rankTitle}।`,
+      `ট্যালেন্ট ইনস্টলড থাকলেও সুযোগ এখনো পেন্ডিং—${toBanglaDigits(c.totalQ)} রাউন্ড শেষে ${c.name}-এর সংগ্রহ ${c.totalPoints} PTS ও লেভেল ${toBanglaDigits(c.level)}।`,
     lead: (c) =>
-      `আবারও প্রমাণ হলো—ডিজাইনে ক্রিয়েটিভিটির চেয়ে এজেন্সি পলিটিক্স বোঝা জরুরি! ${c.name} (${c.designation}) আজকের সেশনে +${c.xpEarned} XP ও ${c.pointsDelta >= 0 ? `+${c.pointsDelta}` : c.pointsDelta} PTS নিয়ে আলোচনার শীর্ষে।`,
+      `আবারও প্রমাণ হলো—এজেন্সিতে পোর্টফোলিওর চেয়ে অফিসের সিস্টেম বোঝা জরুরি! ${c.name} (${c.designation}) আজকের সেশনে +${c.xpEarned} XP ও ${c.pointsDelta >= 0 ? `+${c.pointsDelta}` : c.pointsDelta} PTS নিয়ে সবার নজরে।`,
     col1Title: 'বড় সাহেবের মন্তব্য',
     col1Body: (c) =>
-      `${c.bossName} জানান, "${c.name} খুবই ট্যালেন্টেড। তাই আমরা তাকে মেইন ক্যাম্পেইন না দিয়ে ফটোশপে ৪২টা ব্যানার রিসাইজ করার বিশেষ দায়িত্ব দিয়েছি।"`,
-    col2Title: 'স্ল্যাক ও গ্রুপে প্রতিক্রিয়া',
+      `${c.bossName} জানান, "${c.name} খুবই ট্যালেন্টেড। তাই আমরা তাকে মেইন ক্যাম্পেইন না দিয়ে ফটোশপে ৩২টা ফেসবুক ও স্টোরি ব্যানার রিসাইজ করার বিশেষ সম্মাননা দিয়েছি।"`,
+    col2Title: 'জুনিয়রদের সমবেদনা',
     col2Body: (c) =>
-      `খবরটি ছড়িয়ে পড়তেই অফিসের জুনিয়র ডিজাইনাররা Ctrl+S চেপে সমবেদনা জানিয়েছেন। এদিকে ${c.name}-এর মোট সঞ্চয় এখন ${c.totalPoints} PTS।`,
-    col3Quote: () => `“অপরচুনিটি ডট ইএক্সই নট ফাউন্ড—তবুও গেম অন!”`,
+      `খবরটি ছড়িয়ে পড়তেই ফ্লোরের বাকি ডিজাইনাররা Ctrl+S চেপে গভীর সমবেদনা জানিয়েছেন। এদিকে ${c.name}-এর অ্যাকাউন্ট ব্যালেন্স এখন ${c.totalPoints} PTS।`,
+    col3Quote: () => `“সুযোগ ডট ইএক্সই নট ফাউন্ড—তবুও গেম চালিয়ে যাবো!”`,
     col3Body: (c) =>
       `সংশ্লিষ্টরা মনে করছেন, ${c.coping} মন্ত্র নিয়ে এগিয়ে গেলে খুব শিগগিরই ${c.name} পরবর্তী মাইলস্টোন ব্যাজ আনলক করে ফেলবেন।`,
     caption: (c) => `ডিজাইন ফ্লোর: ${c.name} (${c.designation}) · সেশন স্কোর ${c.pointsDelta >= 0 ? `+${c.pointsDelta}` : c.pointsDelta} PTS।`,
@@ -420,7 +460,6 @@ export function generateNewspaperEdition(
   const mainTpl = MAIN_STORY_TEMPLATES[edIdx % MAIN_STORY_TEMPLATES.length];
   const byline = REPORTER_BYLINES[edIdx % REPORTER_BYLINES.length];
 
-  // Rotate 3 unique top promos with exact reference color blocks (Olive Green, Coral, Teal)
   const promoColors = ['#4D7344', '#EA6654', '#268B9E'] as const;
   const pStart = (edIdx * 2) % PROMO_POOL.length;
   const topPromos: [NewspaperPromo, NewspaperPromo, NewspaperPromo] = [0, 1, 2].map((offset) => ({
@@ -428,7 +467,6 @@ export function generateNewspaperEdition(
     bg: promoColors[offset],
   })) as [NewspaperPromo, NewspaperPromo, NewspaperPromo];
 
-  // Rotate 3 unique right-column side stories
   const sStart = (edIdx * 3) % SIDE_STORY_POOL.length;
   const sideStories: [NewspaperSideStory, NewspaperSideStory, NewspaperSideStory] = [0, 1, 2].map(
     (offset) => SIDE_STORY_POOL[(sStart + offset) % SIDE_STORY_POOL.length]
@@ -438,13 +476,14 @@ export function generateNewspaperEdition(
 
   return {
     editionNumber: 100 + edIdx,
+    mastheadName: `${masthead.left} ${masthead.right}`,
     mastheadLeft: masthead.left,
     mastheadRight: masthead.right,
-    mastheadAccent: masthead.accent,
+    mastheadTagline: masthead.tagline,
     dateLineBn: getBanglaDateString(),
-    priceLine: `সংখ্যা ${toBanglaDigits(100 + edIdx)} · মূল্য: ১ কাপ চা`,
-    website: 'www.vnc-agency.news',
-    pagesLabel: '২৪ পাতা · স্পেশাল রোস্ট',
+    priceLine: `বর্ষ ১৪ · সংখ্যা ${toBanglaDigits(100 + edIdx)} · মূল্য: ১০ টাকা`,
+    website: masthead.website,
+    pagesLabel: '২৪ পাতা · ঢাকা সংস্করণ',
     topPromos,
     breakingTag: mainTpl.breakingTag,
     mainHeadline: mainTpl.headline(ctx),

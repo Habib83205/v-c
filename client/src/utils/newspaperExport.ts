@@ -150,32 +150,26 @@ export async function renderNewspaperCanvas(
   ctx.lineWidth = 2;
   ctx.strokeRect(12, 12, W - 24, H - 24);
 
-  // 2. GIANT MASTHEAD (Bold Left + Crimson Emblem + Sleek Right — exact reference vibe!)
+  // 2. AUTHENTIC BANGLADESHI BROADSHEET MASTHEAD (Classic Crimson & Ink Bangla Daily!)
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#2B2B2E';
-  ctx.font = '900 108px "Noto Sans Bengali", "Space Grotesk", sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText(edition.mastheadLeft, W / 2 - 58, 134);
+  ctx.font = '900 104px "Noto Sans Bengali", "Space Grotesk", sans-serif';
+  const leftW = ctx.measureText(edition.mastheadLeft).width;
+  const rightW = ctx.measureText(edition.mastheadRight).width;
+  const gap = 26;
+  const startX = (W - (leftW + gap + rightW)) / 2;
 
-  // Crimson center press emblem
-  ctx.save();
-  ctx.translate(W / 2, 92);
-  ctx.rotate(-0.08);
-  ctx.fillStyle = '#E02E4C';
-  ctx.fillRect(-44, -44, 88, 72);
-  ctx.strokeStyle = '#18181B';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(-44, -44, 88, 72);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '900 32px "Space Grotesk", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(edition.mastheadAccent, 0, 3);
-  ctx.restore();
-
-  ctx.fillStyle = '#2B2B2E';
-  ctx.font = '400 104px "Noto Sans Bengali", "Space Grotesk", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(edition.mastheadRight, W / 2 + 58, 134);
+  ctx.fillStyle = '#C81E35';
+  ctx.fillText(edition.mastheadLeft, startX, 118);
+
+  ctx.fillStyle = '#18181B';
+  ctx.fillText(edition.mastheadRight, startX + leftW + gap, 118);
+
+  // Subtle Bangladeshi daily motto centered beneath masthead
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#52525B';
+  ctx.font = '700 15px "Noto Sans Bengali", sans-serif';
+  ctx.fillText(edition.mastheadTagline, W / 2, 148);
 
   // 3. METADATA STRIP (Double hairline rules)
   ctx.strokeStyle = '#3F3F46';
@@ -242,69 +236,63 @@ export async function renderNewspaperCanvas(
     ctx.fillText(`${promo.section} · ${promo.page}`, px + 14, promoY + promoH - 14);
   });
 
-  // 5. MAIN GRID: LEFT HERO + 3-COLUMN ARTICLE (818px) | RIGHT SIDEBAR (266px)
-  const mainY = 388;
+  // 5. FULL-PAGE GIANT BROADSHEET HEADLINE BANNER (stretches full width above photo + columns!)
+  const mainY = 384;
+  ctx.fillStyle = '#C81E35';
+  ctx.fillRect(PAD, mainY, W - PAD * 2, 10);
+
+  // Full-width Breaking Banner Box
+  const bannerTop = mainY + 18;
+  ctx.fillStyle = '#C81E35';
+  ctx.fillRect(PAD, bannerTop, 136, 28);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 15px "Noto Sans Bengali", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(edition.breakingTag, PAD + 14, bannerTop + 20);
+
+  ctx.fillStyle = '#18181B';
+  ctx.font = '900 54px "Noto Sans Bengali", "Space Grotesk", sans-serif';
+  const afterBigHeadlineY = drawWrappedText(
+    ctx,
+    edition.mainHeadline,
+    PAD,
+    bannerTop + 86,
+    W - PAD * 2,
+    64,
+    2
+  );
+
+  ctx.fillStyle = '#3F3F46';
+  ctx.font = '600 20px "Noto Sans Bengali", sans-serif';
+  const afterSubY = drawWrappedText(
+    ctx,
+    edition.mainSubhead,
+    PAD,
+    afterBigHeadlineY + 8,
+    W - PAD * 2,
+    28,
+    2
+  );
+
+  ctx.strokeStyle = '#18181B';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(PAD, afterSubY + 8);
+  ctx.lineTo(W - PAD, afterSubY + 8);
+  ctx.stroke();
+
+  // 6. MAIN BODY GRID BELOW GIANT HEADLINE: LEFT STORY + PHOTO (818px) | RIGHT SIDEBAR (266px)
+  const bodyTop = afterSubY + 24;
   const mainW = 818;
   const sideX = PAD + mainW + 20;
   const sideW = W - PAD - sideX;
 
-  // Crimson red accent bar above Hero
-  ctx.fillStyle = '#E02E4C';
-  ctx.fillRect(PAD, mainY, mainW, 12);
+  // Left: 2 text columns + Right: Large User Feature Portrait Photo
+  const photoW = 356;
+  const photoH = 420;
+  const photoX = PAD + mainW - photoW;
+  const photoY = bodyTop;
 
-  // Teal accent bar above Right Sidebar
-  ctx.fillStyle = '#268B9E';
-  ctx.fillRect(sideX, mainY, sideW, 12);
-
-  // Dark Charcoal Headline Box (Left half of hero) + User Feature Portrait (Right half)
-  const heroTop = mainY + 22;
-  const headlineBoxW = 468;
-  const headlineBoxH = 342;
-
-  ctx.fillStyle = '#2B2B2E';
-  ctx.fillRect(PAD, heroTop, headlineBoxW, headlineBoxH);
-
-  // Breaking red tag inside headline box
-  ctx.fillStyle = '#E02E4C';
-  ctx.fillRect(PAD + 20, heroTop + 20, 124, 26);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 14px "Noto Sans Bengali", sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(edition.breakingTag, PAD + 30, heroTop + 38);
-
-  // Giant bold white Bangla breaking headline!
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 40px "Noto Sans Bengali", "Space Grotesk", sans-serif';
-  const afterMainHlY = drawWrappedText(
-    ctx,
-    edition.mainHeadline,
-    PAD + 20,
-    heroTop + 90,
-    headlineBoxW - 36,
-    50,
-    3
-  );
-
-  // Subhead text inside dark headline box
-  ctx.fillStyle = '#E4E4E7';
-  ctx.font = '500 17px "Noto Sans Bengali", sans-serif';
-  drawWrappedText(
-    ctx,
-    edition.mainSubhead,
-    PAD + 20,
-    Math.max(afterMainHlY + 12, heroTop + 242),
-    headlineBoxW - 36,
-    24,
-    4
-  );
-
-  // Large Feature User Portrait on the Right of Hero (extending down like the reference!)
-  const photoX = PAD + headlineBoxW;
-  const photoY = heroTop;
-  const photoW = mainW - headlineBoxW;
-  const photoH = 480;
-
-  // Studio news-photo backdrop
   const photoBg = ctx.createLinearGradient(photoX, photoY, photoX + photoW, photoY + photoH);
   photoBg.addColorStop(0, '#4C1D95');
   photoBg.addColorStop(0.55, '#3F3F46');
@@ -321,15 +309,15 @@ export async function renderNewspaperCanvas(
   } else {
     ctx.fillStyle = '#FFC93C';
     ctx.beginPath();
-    ctx.arc(photoX + photoW / 2, photoY + 188, 92, 0, Math.PI * 2);
+    ctx.arc(photoX + photoW / 2, photoY + 180, 92, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#18181B';
     ctx.font = '900 72px "Noto Sans Bengali", "Space Grotesk", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(displayName.slice(0, 2).toUpperCase(), photoX + photoW / 2, photoY + 214);
+    ctx.fillText(displayName.slice(0, 2).toUpperCase(), photoX + photoW / 2, photoY + 206);
   }
 
-  // Dark editorial photo caption strip
+  // Editorial photo caption strip
   ctx.fillStyle = 'rgba(24, 24, 27, 0.94)';
   ctx.fillRect(photoX, photoY + photoH - 54, photoW, 54);
   ctx.fillStyle = '#FFC93C';
@@ -337,67 +325,61 @@ export async function renderNewspaperCanvas(
   ctx.textAlign = 'left';
   drawWrappedText(ctx, edition.photoCaption, photoX + 12, photoY + photoH - 32, photoW - 24, 18, 2);
 
-  // 6. MULTI-COLUMN NEWSPAPER ARTICLE BELOW HEADLINE BOX (3 Crisp Columns!)
-  const artY = heroTop + headlineBoxH + 22;
+  // Two columns beside photo + 3rd text column below photo
+  const leftTextAreaW = photoX - PAD - 22;
   const colGap = 18;
-  const colW = (mainW - colGap * 2) / 3;
+  const narrowColW = (leftTextAreaW - colGap) / 2;
 
-  // Column 1: Bold Lead + Reporter Byline + Reaction
   ctx.textAlign = 'left';
   ctx.fillStyle = '#18181B';
   ctx.font = '700 16px "Noto Sans Bengali", sans-serif';
-  let c1Y = drawWrappedText(ctx, edition.leadParagraph, PAD, artY + 14, colW, 23, 7);
+  let c1Y = drawWrappedText(ctx, edition.leadParagraph, PAD, bodyTop + 16, narrowColW, 23, 8);
 
-  // Byline rule
-  c1Y += 6;
-  ctx.fillStyle = '#E02E4C';
+  c1Y += 8;
+  ctx.fillStyle = '#C81E35';
   ctx.font = '800 13px "Noto Sans Bengali", sans-serif';
-  ctx.fillText(edition.byline, PAD, c1Y, colW);
+  ctx.fillText(edition.byline, PAD, c1Y, narrowColW);
   c1Y += 8;
   ctx.strokeStyle = '#18181B';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(PAD, c1Y);
-  ctx.lineTo(PAD + colW, c1Y);
+  ctx.lineTo(PAD + narrowColW, c1Y);
   ctx.stroke();
 
   c1Y += 22;
-  ctx.fillStyle = '#E02E4C';
+  ctx.fillStyle = '#C81E35';
   ctx.font = '800 16px "Noto Sans Bengali", sans-serif';
-  ctx.fillText(edition.columnOneTitle, PAD, c1Y, colW);
+  ctx.fillText(edition.columnOneTitle, PAD, c1Y, narrowColW);
 
   ctx.fillStyle = '#27272A';
   ctx.font = '500 15px "Noto Sans Bengali", sans-serif';
-  drawWrappedText(ctx, edition.columnOneBody, PAD, c1Y + 24, colW, 22, 10);
+  drawWrappedText(ctx, edition.columnOneBody, PAD, c1Y + 24, narrowColW, 22, 13);
 
-  // Column 2: Points & Level Analysis
-  const col2X = PAD + colW + colGap;
+  const col2X = PAD + narrowColW + colGap;
   ctx.fillStyle = '#18181B';
   ctx.font = '800 17px "Noto Sans Bengali", sans-serif';
-  ctx.fillText(edition.columnTwoTitle, col2X, artY + 14, colW);
+  ctx.fillText(edition.columnTwoTitle, col2X, bodyTop + 16, narrowColW);
 
   ctx.fillStyle = '#27272A';
   ctx.font = '500 15px "Noto Sans Bengali", sans-serif';
-  let c2Y = drawWrappedText(ctx, edition.columnTwoBody, col2X, artY + 40, colW, 22, 11);
+  let c2Y = drawWrappedText(ctx, edition.columnTwoBody, col2X, bodyTop + 42, narrowColW, 22, 12);
 
-  // Pull-quote box inside column 2
-  c2Y += 12;
+  c2Y += 14;
   ctx.fillStyle = '#FFF3CC';
-  ctx.fillRect(col2X, c2Y, colW, 88);
-  ctx.fillStyle = '#E02E4C';
-  ctx.fillRect(col2X, c2Y, 5, 88);
+  ctx.fillRect(col2X, c2Y, narrowColW, 102);
+  ctx.fillStyle = '#C81E35';
+  ctx.fillRect(col2X, c2Y, 5, 102);
   ctx.fillStyle = '#18181B';
   ctx.font = '700 15px "Noto Sans Bengali", sans-serif';
-  drawWrappedText(ctx, edition.columnThreeQuote, col2X + 14, c2Y + 26, colW - 24, 22, 3);
+  drawWrappedText(ctx, edition.columnThreeQuote, col2X + 14, c2Y + 28, narrowColW - 22, 23, 4);
 
-  // Column 3 (starts cleanly below the extended feature photo!)
-  const col3X = PAD + (colW + colGap) * 2;
+  // Column 3 below feature photo
   const col3StartY = photoY + photoH + 24;
   ctx.fillStyle = '#27272A';
   ctx.font = '500 15px "Noto Sans Bengali", sans-serif';
-  drawWrappedText(ctx, edition.columnThreeBody, col3X, col3StartY, colW, 22, 9);
+  drawWrappedText(ctx, edition.columnThreeBody, photoX, col3StartY, photoW, 23, 8);
 
-  // Page footer tag inside main story
   ctx.fillStyle = '#71717A';
   ctx.font = '700 12px "Noto Sans Bengali", sans-serif';
   ctx.textAlign = 'right';
@@ -407,17 +389,17 @@ export async function renderNewspaperCanvas(
   ctx.strokeStyle = '#D4D0C4';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(sideX - 10, mainY);
+  ctx.moveTo(sideX - 10, bodyTop);
   ctx.lineTo(sideX - 10, 1620);
   ctx.stroke();
 
-  // 7. RIGHT SIDEBAR: 3 STORIES WITH CHARACTER THUMBNAILS (exact reference!)
-  let sy = mainY + 28;
+  // 7. RIGHT SIDEBAR: 3 STORIES WITH CHARACTER THUMBNAILS
+  let sy = bodyTop;
   edition.sideStories.forEach((story, idx) => {
     if (idx > 0) {
       ctx.fillStyle = idx === 2 ? '#EA9A3C' : '#268B9E';
       ctx.fillRect(sideX, sy, sideW, 6);
-      sy += 20;
+      sy += 18;
     }
 
     ctx.textAlign = 'left';
@@ -426,12 +408,11 @@ export async function renderNewspaperCanvas(
     ctx.fillText(story.section, sideX, sy + 12);
 
     ctx.fillStyle = '#18181B';
-    ctx.font = '800 19px "Noto Sans Bengali", sans-serif';
-    const afterHeadY = drawWrappedText(ctx, story.headline, sideX, sy + 38, sideW, 24, 2);
+    ctx.font = '800 18px "Noto Sans Bengali", sans-serif';
+    const afterHeadY = drawWrappedText(ctx, story.headline, sideX, sy + 36, sideW, 23, 2);
 
-    // Story thumbnail box
     const thumbY = afterHeadY + 6;
-    const thumbH = 114;
+    const thumbH = 104;
     ctx.fillStyle = story.character.surfaceTint;
     ctx.fillRect(sideX, thumbY, sideW, thumbH);
     ctx.strokeStyle = '#D4D0C4';
@@ -444,15 +425,15 @@ export async function renderNewspaperCanvas(
     }
 
     ctx.fillStyle = '#3F3F46';
-    ctx.font = '500 14px "Noto Sans Bengali", sans-serif';
-    const afterExY = drawWrappedText(ctx, story.excerpt, sideX, thumbY + thumbH + 22, sideW, 20, 4);
+    ctx.font = '500 13.5px "Noto Sans Bengali", sans-serif';
+    const afterExY = drawWrappedText(ctx, story.excerpt, sideX, thumbY + thumbH + 20, sideW, 19, 3);
 
     ctx.fillStyle = '#71717A';
-    ctx.font = '700 12px "Noto Sans Bengali", sans-serif';
+    ctx.font = '700 11.5px "Noto Sans Bengali", sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(story.page, sideX + sideW, afterExY + 8);
+    ctx.fillText(story.page, sideX + sideW, afterExY + 6);
 
-    sy = afterExY + 26;
+    sy = afterExY + 22;
   });
 
   // 8. BOTTOM STRIP (Scorecard Box + Bold Bottom Headline + Popping Mascot + Editorial!)
