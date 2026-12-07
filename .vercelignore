@@ -1,0 +1,15 @@
+# Exclude desktop builds, local runtime caches, raw design folders, and secrets from Vercel uploads
+node_modules
+/release
+/desktop
+/charecters
+/game ui refernce
+/data
+/server/data
+/client/dist
+/server/dist
+/.git
+.env
+.env.*
+*.exe
+*.log
