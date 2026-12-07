@@ -24,11 +24,12 @@ import type {
   ProfileThemeId,
 } from '../../../shared/types';
 import {
-  AVATAR_OPTIONS,
   COPING_OPTIONS,
   DESIGNATION_OPTIONS,
+  DESIGNER_CARTOON_AVATARS,
   FUNNY_RANDOM_NAMES,
   ProfileAvatar,
+  pickRandomDesignerAvatarIndex,
 } from '../components/ProfileAvatar';
 import { MilestoneBadgeIcon } from '../components/MilestoneBadge';
 import {
@@ -158,6 +159,9 @@ export function ProfileScreen({
   const [name, setName] = useState(profile.name);
   const [bio, setBio] = useState(profile.bio);
   const [avatarId, setAvatarId] = useState<AvatarId>(profile.avatarId);
+  const [designerAvatarIndex, setDesignerAvatarIndex] = useState<number>(
+    profile.designerAvatarIndex ?? 0
+  );
   const [customPhoto, setCustomPhoto] = useState<string | null>(
     profile.customAvatarDataUrl ?? null
   );
@@ -208,6 +212,7 @@ export function ProfileScreen({
       name: (overrides?.name ?? name).trim() || 'Unnamed Designer',
       bio: (overrides?.bio ?? bio).trim() || 'Portfolio ready, opportunity still pending.',
       avatarId: overrides?.avatarId ?? avatarId,
+      designerAvatarIndex: overrides?.designerAvatarIndex ?? designerAvatarIndex,
       customAvatarDataUrl:
         overrides?.customAvatarDataUrl !== undefined
           ? overrides.customAvatarDataUrl
@@ -296,6 +301,7 @@ export function ProfileScreen({
       setName(restored.name);
       setBio(restored.bio);
       setAvatarId(restored.avatarId);
+      setDesignerAvatarIndex(restored.designerAvatarIndex ?? 0);
       setCustomPhoto(restored.customAvatarDataUrl ?? null);
       setThemeId(restored.themeId);
       setFrameId(restored.frameId);
@@ -313,13 +319,16 @@ export function ProfileScreen({
   const handleResetAccount = () => {
     if (!window.confirm('Reset local account data (name, photo, XP, points, levels & badges)?')) return;
     soundEngine.playClick();
+    const randomIdx = Math.floor(Math.random() * DESIGNER_CARTOON_AVATARS.length);
     const fresh: PlayerProfile = {
       ...DEFAULT_PLAYER_PROFILE,
+      designerAvatarIndex: randomIdx,
       progress: { ...DEFAULT_PLAYER_PROFILE.progress },
     };
     setName(fresh.name);
     setBio(fresh.bio);
     setAvatarId(fresh.avatarId);
+    setDesignerAvatarIndex(randomIdx);
     setCustomPhoto(null);
     setThemeId(fresh.themeId);
     setFrameId(fresh.frameId);
@@ -336,7 +345,7 @@ export function ProfileScreen({
       <input
         ref={photoInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept="image/*"
         onChange={handlePhotoFileChange}
         className="hidden"
       />
@@ -422,6 +431,7 @@ export function ProfileScreen({
             >
               <ProfileAvatar
                 avatarId={avatarId}
+                designerAvatarIndex={designerAvatarIndex}
                 customPhotoUrl={customPhoto}
                 size="lg"
               />
@@ -614,7 +624,12 @@ export function ProfileScreen({
           {/* Personal Photo Upload Box */}
           <div className="rounded-2xl bg-[#FFFBF2] border-2 border-[#18181B] p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <ProfileAvatar avatarId={avatarId} customPhotoUrl={customPhoto} size="md" />
+              <ProfileAvatar
+                avatarId={avatarId}
+                designerAvatarIndex={designerAvatarIndex}
+                customPhotoUrl={customPhoto}
+                size="md"
+              />
               <div>
                 <h3 className="font-display font-extrabold text-base text-[#18181B]">
                   Personal Profile Photo
@@ -696,31 +711,65 @@ export function ProfileScreen({
             </div>
           </div>
 
-          {/* 8 Cartoon Fallback Avatar Icons */}
+          {/* 4 Unique Chibi Cartoon Graphic Designer Avatars (used when no photo uploaded) */}
           <div>
-            <label className="block font-mono text-xs font-bold uppercase text-[#52525B] mb-2">
-              Or Pick a Cartoon Designer Icon
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label className="font-mono text-xs font-bold uppercase text-[#52525B]">
+                Or Pick One of 4 Unique Designer Character Avatars
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playHoverPop();
+                  const nextIdx = pickRandomDesignerAvatarIndex(designerAvatarIndex);
+                  setDesignerAvatarIndex(nextIdx);
+                  setCustomPhoto(null);
+                  persistNow(
+                    { designerAvatarIndex: nextIdx, customAvatarDataUrl: null },
+                    'Switched to random Designer Avatar!'
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FFF9E5] border-2 border-[#18181B] font-mono text-[11px] font-bold text-[#18181B] hover:bg-[#FFC93C] cursor-pointer"
+              >
+                <Shuffle className="w-3.5 h-3.5" strokeWidth={2.5} />
+                <span>Random Avatar</span>
+              </button>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {AVATAR_OPTIONS.map((av) => (
+              {DESIGNER_CARTOON_AVATARS.map((av) => (
                 <button
-                  key={av.id}
+                  key={av.index}
                   type="button"
                   onClick={() => {
                     soundEngine.playHoverPop();
-                    setAvatarId(av.id);
+                    setDesignerAvatarIndex(av.index);
                     setCustomPhoto(null);
+                    persistNow(
+                      { designerAvatarIndex: av.index, customAvatarDataUrl: null },
+                      `Selected ${av.label}!`
+                    );
                   }}
-                  className={`flex items-center gap-2.5 p-2.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                    !customPhoto && avatarId === av.id
+                  className={`flex flex-col items-center p-2.5 rounded-2xl border-2 text-center transition-all cursor-pointer ${
+                    !customPhoto && designerAvatarIndex === av.index
                       ? 'bg-[#FFC93C] border-[#18181B] shadow-[3px_3px_0px_#18181B] -translate-y-0.5'
                       : 'bg-white border-[#E4E4E7] hover:border-[#18181B]'
                   }`}
                 >
-                  <ProfileAvatar avatarId={av.id} size="sm" />
+                  <div
+                    className="w-20 h-20 rounded-xl border-2 border-[#18181B] overflow-hidden flex items-end justify-center mb-1.5"
+                    style={{ backgroundColor: av.bg }}
+                  >
+                    <img
+                      src={av.src}
+                      alt={av.label}
+                      draggable={false}
+                      className="w-[95%] h-[95%] object-contain object-bottom"
+                    />
+                  </div>
                   <span className="text-xs font-extrabold text-[#18181B] leading-tight">
                     {av.label}
                   </span>
+                  <span className="text-[10px] font-semibold text-[#52525B]">{av.vibe}</span>
                 </button>
               ))}
             </div>

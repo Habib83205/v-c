@@ -70,6 +70,7 @@ export interface PlayerProfile {
   name: string;
   bio: string;
   avatarId: AvatarId;
+  designerAvatarIndex?: number;
   customAvatarDataUrl?: string | null;
   themeId: ProfileThemeId;
   frameId: AvatarFrameId;

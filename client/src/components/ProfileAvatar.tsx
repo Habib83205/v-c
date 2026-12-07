@@ -1,4 +1,85 @@
-import type { AvatarId } from '../../../shared/types';
+import type { AvatarId, PlayerProfile } from '../../../shared/types';
+
+export interface DesignerCartoonAvatar {
+  index: number;
+  label: string;
+  vibe: string;
+  bg: string;
+  src: string;
+}
+
+export const DESIGNER_CARTOON_AVATARS: readonly DesignerCartoonAvatar[] = [
+  {
+    index: 0,
+    label: 'Hoodie Pixel',
+    vibe: 'Headphones + Ctrl+S',
+    bg: '#ECFCCB',
+    src: '/assets/avatars/designer_1.png?v=1',
+  },
+  {
+    index: 1,
+    label: 'Chashma Artist',
+    vibe: 'Vector Queen',
+    bg: '#FFF1EC',
+    src: '/assets/avatars/designer_2.png?v=1',
+  },
+  {
+    index: 2,
+    label: '3AM Beanie',
+    vibe: 'Deadline Survivor',
+    bg: '#EFF6FF',
+    src: '/assets/avatars/designer_3.png?v=1',
+  },
+  {
+    index: 3,
+    label: 'Denim Creative',
+    vibe: 'Art Direction Pro',
+    bg: '#F3E8FF',
+    src: '/assets/avatars/designer_4.png?v=1',
+  },
+] as const;
+
+export function pickRandomDesignerAvatarIndex(exclude?: number): number {
+  const pool = [0, 1, 2, 3].filter((i) => i !== exclude);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+export function getDesignerCartoonAvatar(index?: number): DesignerCartoonAvatar {
+  const safe =
+    typeof index === 'number' && Number.isInteger(index)
+      ? ((index % DESIGNER_CARTOON_AVATARS.length) + DESIGNER_CARTOON_AVATARS.length) %
+        DESIGNER_CARTOON_AVATARS.length
+      : 0;
+  return DESIGNER_CARTOON_AVATARS[safe];
+}
+
+/**
+ * Resolves the active portrait image for any player:
+ * - Uploaded personal photo (data:image/...) whenever provided
+ * - Otherwise one of the 4 unique chibi-cartoon graphic designer avatars!
+ */
+export function resolvePlayerPortrait(
+  profile: Pick<PlayerProfile, 'customAvatarDataUrl' | 'designerAvatarIndex'>
+): { src: string; isCustomPhoto: boolean; bg: string; label: string } {
+  if (
+    typeof profile.customAvatarDataUrl === 'string' &&
+    profile.customAvatarDataUrl.startsWith('data:image/')
+  ) {
+    return {
+      src: profile.customAvatarDataUrl,
+      isCustomPhoto: true,
+      bg: '#FFFBF2',
+      label: 'Uploaded Photo',
+    };
+  }
+  const cartoon = getDesignerCartoonAvatar(profile.designerAvatarIndex);
+  return {
+    src: cartoon.src,
+    isCustomPhoto: false,
+    bg: cartoon.bg,
+    label: cartoon.label,
+  };
+}
 
 export interface AvatarMeta {
   id: AvatarId;
@@ -93,22 +174,23 @@ export function getAvatarMeta(id: AvatarId): AvatarMeta {
 
 interface ProfileAvatarProps {
   avatarId: AvatarId;
+  designerAvatarIndex?: number;
   customPhotoUrl?: string | null;
   size?: 'xs' | 'sm' | 'md' | 'lg';
   className?: string;
 }
 
 /**
- * Renders either the player's uploaded personal photo or one of the 8 bespoke cartoon designer icons.
+ * Renders either the player's uploaded personal photo or one of the 4 unique chibi-cartoon
+ * graphic designer portraits (matching the agency character art style!).
  */
 export function ProfileAvatar({
-  avatarId,
+  avatarId: _avatarId,
+  designerAvatarIndex,
   customPhotoUrl,
   size = 'md',
   className = '',
 }: ProfileAvatarProps) {
-  const meta = getAvatarMeta(avatarId);
-
   const dims =
     size === 'xs'
       ? 'w-7 h-7 rounded-lg border-[1.5px]'
@@ -133,130 +215,19 @@ export function ProfileAvatar({
     );
   }
 
+  const cartoon = getDesignerCartoonAvatar(designerAvatarIndex);
   return (
     <span
-      className={`inline-flex items-center justify-center shrink-0 border-[#18181B] select-none ${dims} ${className}`}
-      style={{ backgroundColor: meta.bg }}
-      aria-label={meta.label}
+      className={`inline-flex items-end justify-center shrink-0 border-[#18181B] overflow-hidden select-none ${dims} ${className}`}
+      style={{ backgroundColor: cartoon.bg }}
+      aria-label={cartoon.label}
     >
-      <svg viewBox="0 0 48 48" className="w-[78%] h-[78%]" fill="none">
-        {avatarId === 'pen_ninja' && (
-          <>
-            <path
-              d="M24 6L36 26L28 32L24 41L20 32L12 26L24 6Z"
-              fill="#FF5A36"
-              stroke="#18181B"
-              strokeWidth="2.8"
-              strokeLinejoin="round"
-            />
-            <line x1="24" y1="6" x2="24" y2="21" stroke="#18181B" strokeWidth="2.6" />
-            <circle cx="24" cy="23" r="3.6" fill="#FFFBF2" stroke="#18181B" strokeWidth="2.5" />
-            <rect x="17" y="37" width="14" height="5" rx="2" fill="#FFC93C" stroke="#18181B" strokeWidth="2.4" />
-          </>
-        )}
-
-        {avatarId === 'coffee_fuel' && (
-          <>
-            <path d="M17 13C17 9 20 9 20 6" stroke="#18181B" strokeWidth="2.6" strokeLinecap="round" />
-            <path d="M25 13C25 9 28 9 28 6" stroke="#18181B" strokeWidth="2.6" strokeLinecap="round" />
-            <path
-              d="M34 21H38C40.5 21 42 23 42 26C42 29 40.5 31 38 31H34"
-              stroke="#18181B"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            <rect x="10" y="17" width="24" height="23" rx="6" fill="#FFC93C" stroke="#18181B" strokeWidth="2.8" />
-            <circle cx="18" cy="27" r="2" fill="#18181B" />
-            <circle cx="26" cy="27" r="2" fill="#18181B" />
-            <path d="M19 32.5C20.5 34.5 23.5 34.5 25 32.5" stroke="#18181B" strokeWidth="2.4" strokeLinecap="round" />
-          </>
-        )}
-
-        {avatarId === 'ctrl_z_hero' && (
-          <>
-            <rect x="7" y="9" width="34" height="30" rx="8" fill="#3B82F6" stroke="#18181B" strokeWidth="2.8" />
-            <path
-              d="M17 21H29C32.3 21 35 23.7 35 27C35 30.3 32.3 33 29 33H21"
-              stroke="#FFFBF2"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-            />
-            <path
-              d="M21 16L15 21L21 26"
-              stroke="#FFC93C"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </>
-        )}
-
-        {avatarId === 'pixel_owl' && (
-          <>
-            <path
-              d="M12 18C12 12 17 9 24 9C31 9 36 12 36 18V33C36 37 31 40 24 40C17 40 12 37 12 33V18Z"
-              fill="#8B5CF6"
-              stroke="#18181B"
-              strokeWidth="2.8"
-            />
-            <circle cx="18.5" cy="22" r="5.5" fill="#FFFBF2" stroke="#18181B" strokeWidth="2.5" />
-            <circle cx="29.5" cy="22" r="5.5" fill="#FFFBF2" stroke="#18181B" strokeWidth="2.5" />
-            <circle cx="19.5" cy="22" r="2.2" fill="#18181B" />
-            <circle cx="30.5" cy="22" r="2.2" fill="#18181B" />
-            <path d="M21.5 28L24 32L26.5 28H21.5Z" fill="#FFC93C" stroke="#18181B" strokeWidth="2" strokeLinejoin="round" />
-          </>
-        )}
-
-        {avatarId === 'layer_beast' && (
-          <>
-            <path d="M24 8L40 16L24 24L8 16L24 8Z" fill="#2EC4B6" stroke="#18181B" strokeWidth="2.6" strokeLinejoin="round" />
-            <path d="M8 24L24 32L40 24" stroke="#18181B" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M8 32L24 40L40 32" stroke="#FF5A36" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          </>
-        )}
-
-        {avatarId === 'behance_star' && (
-          <>
-            <path
-              d="M24 6L29.4 17.2L41.8 18.8L32.7 27.4L35 39.8L24 33.8L13 39.8L15.3 27.4L6.2 18.8L18.6 17.2L24 6Z"
-              fill="#FFC93C"
-              stroke="#18181B"
-              strokeWidth="2.8"
-              strokeLinejoin="round"
-            />
-            <circle cx="20.5" cy="23" r="1.8" fill="#18181B" />
-            <circle cx="27.5" cy="23" r="1.8" fill="#18181B" />
-            <path d="M21 27.5C22.5 29.2 25.5 29.2 27 27.5" stroke="#18181B" strokeWidth="2.2" strokeLinecap="round" />
-          </>
-        )}
-
-        {avatarId === 'font_wizard' && (
-          <>
-            <rect x="8" y="8" width="32" height="32" rx="8" fill="#EC4899" stroke="#18181B" strokeWidth="2.8" />
-            <path
-              d="M16 33L24 14L32 33M19 27H29"
-              stroke="#FFFBF2"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="34" cy="14" r="3" fill="#FFC93C" stroke="#18181B" strokeWidth="1.8" />
-          </>
-        )}
-
-        {avatarId === 'midnight_render' && (
-          <>
-            <path
-              d="M33 32.5C25.5 32.5 19.5 26.5 19.5 19C19.5 15.2 21 11.7 23.5 9.2C15.5 10.2 9.5 17 9.5 25.2C9.5 34.1 16.7 41.3 25.6 41.3C32.2 41.3 37.9 37.3 40.3 31.6C38.1 32.2 35.6 32.5 33 32.5Z"
-              fill="#6366F1"
-              stroke="#18181B"
-              strokeWidth="2.8"
-              strokeLinejoin="round"
-            />
-            <path d="M32 10L34 15L39 17L34 19L32 24L30 19L25 17L30 15L32 10Z" fill="#FFC93C" stroke="#18181B" strokeWidth="1.8" />
-          </>
-        )}
-      </svg>
+      <img
+        src={cartoon.src}
+        alt={cartoon.label}
+        className="w-[96%] h-[96%] object-contain object-bottom"
+        draggable={false}
+      />
     </span>
   );
 }

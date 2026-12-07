@@ -1,5 +1,5 @@
 import type { PlayerProfile } from '../../../shared/types';
-import { AVATAR_OPTIONS } from '../components/ProfileAvatar';
+import { resolvePlayerPortrait } from '../components/ProfileAvatar';
 import { computeLevelInfo } from './progression';
 
 function drawRoundedRect(
@@ -454,50 +454,35 @@ export async function renderIdCardCanvas(profile: PlayerProfile): Promise<HTMLCa
   ctx.fillStyle = pGrad;
   ctx.fillRect(photoX, photoY, photoSize, photoSize);
 
-  if (profile.customAvatarDataUrl) {
-    try {
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const image = new Image();
-        image.crossOrigin = 'anonymous';
-        image.onload = () => resolve(image);
-        image.onerror = reject;
-        image.src = profile.customAvatarDataUrl!;
-      });
-      // Center-crop cover fill inside portrait box
+  const portrait = resolvePlayerPortrait(profile);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = portrait.src;
+    });
+    if (portrait.isCustomPhoto) {
       const scale = Math.max(photoSize / img.width, photoSize / img.height);
       const dw = img.width * scale;
       const dh = img.height * scale;
       ctx.drawImage(img, photoX + (photoSize - dw) / 2, photoY + (photoSize - dh) / 2, dw, dh);
-    } catch {
-      // Fallback monogram if photo fails
-      ctx.fillStyle = '#18181B';
-      ctx.font = '900 112px "Space Grotesk", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(displayName.slice(0, 2).toUpperCase(), photoX + photoSize / 2, photoY + photoSize / 2 + 36);
+    } else {
+      const pad = 12;
+      const scale = Math.min((photoSize - pad * 2) / img.width, (photoSize - pad) / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      ctx.drawImage(img, photoX + (photoSize - dw) / 2, photoY + photoSize - dh, dw, dh);
     }
-  } else {
-    // Stylized Designer Emblem Badge when no custom photo is uploaded
-    const avatarMeta = AVATAR_OPTIONS.find((a) => a.id === profile.avatarId);
+  } catch {
     ctx.fillStyle = '#18181B';
-    ctx.beginPath();
-    ctx.arc(photoX + photoSize / 2, photoY + photoSize / 2 - 14, 78, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#B8EA14';
-    ctx.font = '900 66px "Space Grotesk", "Noto Sans Bengali", sans-serif';
+    ctx.font = '900 112px "Space Grotesk", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(
       displayName.slice(0, 2).toUpperCase(),
       photoX + photoSize / 2,
-      photoY + photoSize / 2 + 8
-    );
-
-    ctx.fillStyle = '#18181B';
-    ctx.font = '800 18px "JetBrains Mono", monospace';
-    ctx.fillText(
-      (avatarMeta?.label ?? 'DESIGNER').toUpperCase(),
-      photoX + photoSize / 2,
-      photoY + photoSize - 32
+      photoY + photoSize / 2 + 36
     );
   }
   ctx.restore();

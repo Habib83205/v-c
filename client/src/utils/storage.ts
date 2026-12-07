@@ -11,6 +11,7 @@ export const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
   name: '',
   bio: 'Portfolio ready, opportunity still pending.',
   avatarId: 'pen_ninja',
+  designerAvatarIndex: 0,
   customAvatarDataUrl: null,
   themeId: 'studio_cream',
   frameId: 'classic_ink',
@@ -52,10 +53,19 @@ export function normalizePlayerProfile(parsed: Partial<PlayerProfile>): PlayerPr
   const points =
     !hadClaimedGrants && onboarded ? rawPoints + TOTAL_SIGNUP_GRANT : rawPoints;
 
+  const designerAvatarIndex =
+    typeof parsed.designerAvatarIndex === 'number' &&
+    Number.isInteger(parsed.designerAvatarIndex) &&
+    parsed.designerAvatarIndex >= 0 &&
+    parsed.designerAvatarIndex < 4
+      ? parsed.designerAvatarIndex
+      : Math.floor(Math.random() * 4);
+
   return {
     name: typeof parsed.name === 'string' ? parsed.name : '',
     bio: typeof parsed.bio === 'string' ? parsed.bio : DEFAULT_PLAYER_PROFILE.bio,
     avatarId: parsed.avatarId ?? 'pen_ninja',
+    designerAvatarIndex,
     customAvatarDataUrl: customPhoto,
     themeId: parsed.themeId ?? 'studio_cream',
     frameId: parsed.frameId ?? 'classic_ink',
@@ -85,6 +95,7 @@ export function normalizePlayerProfile(parsed: Partial<PlayerProfile>): PlayerPr
 function cloneDefaultProfile(): PlayerProfile {
   return {
     ...DEFAULT_PLAYER_PROFILE,
+    designerAvatarIndex: Math.floor(Math.random() * 4),
     progress: { ...DEFAULT_PLAYER_PROFILE.progress },
   };
 }

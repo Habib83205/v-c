@@ -111,6 +111,7 @@ export function TopBar({
         >
           <ProfileAvatar
             avatarId={playerProfile.avatarId}
+            designerAvatarIndex={playerProfile.designerAvatarIndex}
             customPhotoUrl={playerProfile.customAvatarDataUrl}
             size="xs"
           />

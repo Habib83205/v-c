@@ -10,11 +10,12 @@ import {
 } from 'lucide-react';
 import type { AvatarId, PlayerProfile } from '../../../shared/types';
 import {
-  AVATAR_OPTIONS,
   COPING_OPTIONS,
   DESIGNATION_OPTIONS,
+  DESIGNER_CARTOON_AVATARS,
   FUNNY_RANDOM_NAMES,
   ProfileAvatar,
+  pickRandomDesignerAvatarIndex,
 } from '../components/ProfileAvatar';
 import { CHARACTERS } from '../data/characters';
 import { processProfilePhotoUpload } from '../utils/imageUpload';
@@ -57,10 +58,17 @@ export function OnboardingScreen({
 }: OnboardingScreenProps) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [name, setName] = useState(initialProfile.name);
-  const [avatarId, setAvatarId] = useState<AvatarId>(initialProfile.avatarId);
+  const [avatarId] = useState<AvatarId>(initialProfile.avatarId);
+  const [designerAvatarIndex, setDesignerAvatarIndex] = useState<number>(() =>
+    typeof initialProfile.designerAvatarIndex === 'number'
+      ? initialProfile.designerAvatarIndex
+      : Math.floor(Math.random() * DESIGNER_CARTOON_AVATARS.length)
+  );
   const [customPhoto, setCustomPhoto] = useState<string | null>(
     initialProfile.customAvatarDataUrl ?? null
   );
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [designation, setDesignation] = useState(initialProfile.designation);
   const [copingStyle, setCopingStyle] = useState(initialProfile.copingStyle);
   const [oathChecked, setOathChecked] = useState(true);
@@ -94,17 +102,23 @@ export function OnboardingScreen({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setUploadingPhoto(true);
+    setPhotoError(null);
     try {
       const compressed = await processProfilePhotoUpload(file);
       soundEngine.playCorporateApproved();
       setCustomPhoto(compressed);
-    } catch {
+    } catch (err) {
       soundEngine.playLogicalWrong();
+      setPhotoError(err instanceof Error ? err.message : 'Photo upload failed — try a JPG or PNG.');
+    } finally {
+      setUploadingPhoto(false);
     }
   };
 
   const handleNext = () => {
     if (step === 0) {
+      if (uploadingPhoto) return;
       if (!name.trim()) {
         soundEngine.playLogicalWrong();
         setNameHint(true);
@@ -126,6 +140,7 @@ export function OnboardingScreen({
       ...initialProfile,
       name: name.trim() || 'Unnamed Designer',
       avatarId,
+      designerAvatarIndex,
       customAvatarDataUrl: customPhoto,
       designation,
       copingStyle,
@@ -147,7 +162,7 @@ export function OnboardingScreen({
       <input
         ref={photoInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept="image/*"
         onChange={handlePhotoUpload}
         className="hidden"
       />
@@ -272,50 +287,113 @@ export function OnboardingScreen({
               </div>
 
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                   <label className="font-mono text-xs font-bold uppercase text-[#52525B]">
-                    Upload Personal Photo or Pick Icon
+                    Upload Personal Photo or Pick Random Designer Character
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => photoInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D6F7F3] border-2 border-[#18181B] font-mono text-xs font-bold text-[#18181B] hover:bg-[#FFC93C] cursor-pointer"
-                  >
-                    <Upload className="w-3.5 h-3.5" strokeWidth={2.5} />
-                    <span>{customPhoto ? 'Change My Photo' : 'Upload My Photo'}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playHoverPop();
+                        setCustomPhoto(null);
+                        setPhotoError(null);
+                        setDesignerAvatarIndex((prev) => pickRandomDesignerAvatarIndex(prev));
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#FFF9E5] border-2 border-[#18181B] font-mono text-xs font-bold text-[#18181B] hover:bg-[#FFC93C] cursor-pointer"
+                    >
+                      <Shuffle className="w-3.5 h-3.5" strokeWidth={2.5} />
+                      <span>Random Avatar</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={uploadingPhoto}
+                      onClick={() => photoInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D6F7F3] border-2 border-[#18181B] shadow-[2px_2px_0px_#18181B] font-mono text-xs font-extrabold text-[#18181B] hover:bg-[#FFC93C] cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" strokeWidth={2.5} />
+                      <span>
+                        {uploadingPhoto
+                          ? 'Processing...'
+                          : customPhoto
+                            ? 'Change My Photo'
+                            : 'Upload My Photo'}
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
+                {photoError && (
+                  <p className="mb-2.5 rounded-xl bg-[#FEF2F2] border-2 border-[#DC2626] px-3 py-2 text-xs font-bold text-[#DC2626]">
+                    {photoError}
+                  </p>
+                )}
+
                 {customPhoto && (
-                  <div className="mb-3 flex items-center gap-3 p-2.5 rounded-2xl bg-[#D6F7F3] border-2 border-[#18181B]">
-                    <ProfileAvatar avatarId={avatarId} customPhotoUrl={customPhoto} size="sm" />
-                    <span className="text-xs font-extrabold text-[#18181B]">
-                      Personal photo ready! (Or click any cartoon icon below to switch)
-                    </span>
+                  <div className="mb-3 flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#D6F7F3] border-2 border-[#18181B] shadow-[3px_3px_0px_#18181B]">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={customPhoto}
+                        alt="Uploaded preview"
+                        className="w-16 h-16 rounded-2xl border-2 border-[#18181B] object-cover bg-white shrink-0"
+                      />
+                      <div>
+                        <div className="text-xs sm:text-sm font-extrabold text-[#18181B]">
+                          Your personal photo is active!
+                        </div>
+                        <div className="text-[11px] font-semibold text-[#3F3F46]">
+                          এটাই তোর ID Card আর Newspaper Front Page-এ দেখাবে।
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setCustomPhoto(null);
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-white border-2 border-[#18181B] font-mono text-[11px] font-bold text-[#E11D48] hover:bg-[#FFE4E6] cursor-pointer shrink-0"
+                    >
+                      Remove
+                    </button>
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {AVATAR_OPTIONS.map((av) => {
-                    const selected = !customPhoto && avatarId === av.id;
+                  {DESIGNER_CARTOON_AVATARS.map((av) => {
+                    const selected = !customPhoto && designerAvatarIndex === av.index;
                     return (
                       <button
-                        key={av.id}
+                        key={av.index}
                         type="button"
                         onClick={() => {
                           soundEngine.playHoverPop();
-                          setAvatarId(av.id);
+                          setDesignerAvatarIndex(av.index);
                           setCustomPhoto(null);
+                          setPhotoError(null);
                         }}
-                        className={`flex items-center gap-2.5 p-2.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                        className={`flex flex-col items-center p-2.5 rounded-2xl border-2 text-center transition-all cursor-pointer ${
                           selected
                             ? 'bg-[#FFC93C] border-[#18181B] shadow-[3px_3px_0px_#18181B] -translate-y-0.5'
                             : 'bg-white border-[#E4E4E7] hover:border-[#18181B]'
                         }`}
                       >
-                        <ProfileAvatar avatarId={av.id} size="sm" />
+                        <div
+                          className="w-20 h-20 rounded-xl border-2 border-[#18181B] overflow-hidden flex items-end justify-center mb-1.5"
+                          style={{ backgroundColor: av.bg }}
+                        >
+                          <img
+                            src={av.src}
+                            alt={av.label}
+                            draggable={false}
+                            className="w-[95%] h-[95%] object-contain object-bottom"
+                          />
+                        </div>
                         <span className="text-xs font-extrabold text-[#18181B] leading-tight">
                           {av.label}
+                        </span>
+                        <span className="text-[10px] font-semibold text-[#52525B]">
+                          {av.vibe}
                         </span>
                       </button>
                     );
@@ -429,6 +507,7 @@ export function OnboardingScreen({
                 <div className="flex items-center gap-3">
                   <ProfileAvatar
                     avatarId={avatarId}
+                    designerAvatarIndex={designerAvatarIndex}
                     customPhotoUrl={customPhoto}
                     size="md"
                   />

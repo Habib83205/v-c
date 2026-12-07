@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { PlayerProfile } from '../../../shared/types';
-import { ProfileAvatar } from '../components/ProfileAvatar';
+import { resolvePlayerPortrait } from '../components/ProfileAvatar';
 import {
   BORO_SAHEB_GRANT,
   CHOTO_SAHEB_GRANT,
@@ -49,6 +49,7 @@ export function IdCardScreen({
   const timersRef = useRef<number[]>([]);
 
   const displayName = profile.name.trim() || 'Unnamed Designer';
+  const portrait = resolvePlayerPortrait(profile);
   const levelInfo = computeLevelInfo(profile.progress.totalXp);
   const empCode = useMemo(() => getAgencyEmployeeCode(displayName), [displayName]);
   const barcodeBars = useMemo(
@@ -386,20 +387,18 @@ export function IdCardScreen({
 
                       {/* Right Portrait + Name + Designation */}
                       <div className="flex-1 min-w-0 flex flex-col">
-                        {/* Acid-Lime Studio Portrait Frame */}
-                        <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[radial-gradient(circle_at_50%_42%,#C8F724_0%,#A3DF0B_60%,#79B604_100%)] flex items-center justify-center shadow-inner">
-                          {profile.customAvatarDataUrl ? (
-                            <img
-                              src={profile.customAvatarDataUrl}
-                              alt={displayName}
-                              draggable={false}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="scale-125">
-                              <ProfileAvatar avatarId={profile.avatarId} size="lg" />
-                            </div>
-                          )}
+                        {/* Acid-Lime Studio Portrait Frame — Uploaded Photo OR Unique Chibi Designer Avatar */}
+                        <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[radial-gradient(circle_at_50%_42%,#C8F724_0%,#A3DF0B_60%,#79B604_100%)] flex items-end justify-center shadow-inner">
+                          <img
+                            src={portrait.src}
+                            alt={displayName}
+                            draggable={false}
+                            className={
+                              portrait.isCustomPhoto
+                                ? 'w-full h-full object-cover'
+                                : 'w-[94%] h-[94%] object-contain object-bottom drop-shadow-[0_4px_6px_rgba(24,24,27,0.22)]'
+                            }
+                          />
                         </div>
 
                         {/* Player Name with Acid-Lime Highlighter Bar */}

@@ -469,11 +469,18 @@ test('Express API serves health, session, and achievement without exposing API k
       await sfxRes.body?.cancel();
     }
 
-    // Verify hero banner image is served cleanly
+    // Verify hero banner image and all 4 unique chibi designer avatar PNGs are served cleanly
     const heroRes = await fetch(`${baseUrl}/assets/hero-banner.jpg?v=1`);
     assert.equal(heroRes.status, 200, 'Expected 200 for /assets/hero-banner.jpg');
     assert.ok((heroRes.headers.get('content-type') ?? '').includes('image/jpeg'));
     await heroRes.body?.cancel();
+
+    for (let i = 1; i <= 4; i++) {
+      const avRes = await fetch(`${baseUrl}/assets/avatars/designer_${i}.png?v=1`);
+      assert.equal(avRes.status, 200, `Expected 200 for /assets/avatars/designer_${i}.png`);
+      assert.ok((avRes.headers.get('content-type') ?? '').includes('image/png'));
+      await avRes.body?.cancel();
+    }
 
     // Missing /assets/* must return 404 (NEVER silently return index.html!)
     const missingAssetRes = await fetch(`${baseUrl}/assets/characters/does_not_exist.png`);

@@ -1,4 +1,5 @@
 import type { AchievementResult, PlayerProfile } from '../../../shared/types';
+import { resolvePlayerPortrait } from '../components/ProfileAvatar';
 import { computeLevelInfo } from './progression';
 import { toBanglaDigits, type NewspaperEdition } from './newspaperGenerator';
 
@@ -119,11 +120,12 @@ export async function renderNewspaperCanvas(
   if (!ctx) throw new Error('Canvas 2D unavailable');
 
   const displayName = playerProfile.name.trim() || 'ডিজাইনার ভাই';
+  const portrait = resolvePlayerPortrait(playerProfile);
   const levelInfo = computeLevelInfo(playerProfile.progress.totalXp);
 
-  // Preload all images in parallel
+  // Preload all images in parallel (either uploaded photo OR random chibi designer avatar)
   const [playerImg, mascotImg, promoImgs, sideImgs] = await Promise.all([
-    playerProfile.customAvatarDataUrl ? loadImageSafe(playerProfile.customAvatarDataUrl) : Promise.resolve(null),
+    loadImageSafe(portrait.src),
     loadImageSafe(edition.mascotCharacter.expressions[achievement.recommendedExpression]),
     Promise.all(
       edition.topPromos.map((p) => loadImageSafe(p.character.expressions[p.expression]))
@@ -304,15 +306,19 @@ export async function renderNewspaperCanvas(
 
   // Studio news-photo backdrop
   const photoBg = ctx.createLinearGradient(photoX, photoY, photoX + photoW, photoY + photoH);
-  photoBg.addColorStop(0, '#3F3F46');
+  photoBg.addColorStop(0, '#4C1D95');
+  photoBg.addColorStop(0.55, '#3F3F46');
   photoBg.addColorStop(1, '#18181B');
   ctx.fillStyle = photoBg;
   ctx.fillRect(photoX, photoY, photoW, photoH);
 
   if (playerImg) {
-    drawCoverImage(ctx, playerImg, photoX, photoY, photoW, photoH - 54);
+    if (portrait.isCustomPhoto) {
+      drawCoverImage(ctx, playerImg, photoX, photoY, photoW, photoH - 54);
+    } else {
+      drawContainImage(ctx, playerImg, photoX + 12, photoY + 18, photoW - 24, photoH - 72);
+    }
   } else {
-    // Bold stylized front-page graphic portrait if no custom photo uploaded
     ctx.fillStyle = '#FFC93C';
     ctx.beginPath();
     ctx.arc(photoX + photoW / 2, photoY + 188, 92, 0, Math.PI * 2);
@@ -321,9 +327,6 @@ export async function renderNewspaperCanvas(
     ctx.font = '900 72px "Noto Sans Bengali", "Space Grotesk", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(displayName.slice(0, 2).toUpperCase(), photoX + photoW / 2, photoY + 214);
-    ctx.fillStyle = '#E4E4E7';
-    ctx.font = '700 18px "Space Grotesk", sans-serif';
-    ctx.fillText(playerProfile.designation.toUpperCase(), photoX + photoW / 2, photoY + 322);
   }
 
   // Dark editorial photo caption strip

@@ -1,19 +1,36 @@
 /**
- * Reads a user-selected image file, center-crops it to a clean square (256x256),
- * and compresses it to a lightweight Data URL (~15-35KB) safe for localStorage.
+ * Reads any user-selected image file (PNG, JPG, JPEG, JFIF, WebP, GIF, BMP, AVIF),
+ * center-crops it to a sharp 512x512 square, and compresses it to a universal JPEG
+ * Data URL (~25-65KB) safe for localStorage, ID Card PNG, and Newspaper PNG exports.
  */
 export async function processProfilePhotoUpload(file: File): Promise<string> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Please upload a valid image file (PNG, JPG, or WebP).');
+  if (!file) {
+    throw new Error('No image file selected.');
   }
 
-  if (file.size > 10 * 1024 * 1024) {
-    throw new Error('Image is too large (max 10MB).');
+  // Allow empty file.type on Windows (.jfif / certain camera files) and validate via Image decode
+  const looksLikeImage =
+    !file.type ||
+    file.type.startsWith('image/') ||
+    /\.(png|jpe?g|jfif|webp|gif|bmp|avif)$/i.test(file.name);
+
+  if (!looksLikeImage) {
+    throw new Error('Please upload a valid image file (PNG, JPG, JPEG, or WebP).');
+  }
+
+  if (file.size > 20 * 1024 * 1024) {
+    throw new Error('Image is too large (max 20MB).');
   }
 
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
+    reader.onload = () => {
+      if (typeof reader.result === 'string' && reader.result.length > 0) {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Could not read the selected image.'));
+      }
+    };
     reader.onerror = () => reject(new Error('Could not read the selected image.'));
     reader.readAsDataURL(file);
   });
@@ -21,11 +38,17 @@ export async function processProfilePhotoUpload(file: File): Promise<string> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Unsupported or corrupted image file.'));
+    image.onerror = () => reject(new Error('Unsupported or corrupted image format. Try JPG or PNG.'));
     image.src = rawDataUrl;
   });
 
-  const targetSize = 256;
+  const naturalW = img.naturalWidth || img.width;
+  const naturalH = img.naturalHeight || img.height;
+  if (!naturalW || !naturalH) {
+    throw new Error('Image dimensions could not be read.');
+  }
+
+  const targetSize = 512;
   const canvas = document.createElement('canvas');
   canvas.width = targetSize;
   canvas.height = targetSize;
@@ -34,19 +57,23 @@ export async function processProfilePhotoUpload(file: File): Promise<string> {
     throw new Error('Could not process image.');
   }
 
-  // Center-crop square
-  const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
-  const sx = Math.floor(((img.naturalWidth || img.width) - side) / 2);
-  const sy = Math.floor(((img.naturalHeight || img.height) - side) / 2);
+  // Paint clean white studio backdrop behind transparent PNG uploads before JPEG export
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, targetSize, targetSize);
+
+  // Center-crop square with slight upper bias for portraits so heads aren't clipped
+  const side = Math.min(naturalW, naturalH);
+  const sx = Math.floor((naturalW - side) / 2);
+  const sy = Math.floor((naturalH - side) * 0.35);
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize);
 
-  // Prefer compact WebP, fallback to JPEG
-  const webp = canvas.toDataURL('image/webp', 0.84);
-  if (webp.startsWith('data:image/webp')) {
-    return webp;
+  // Universal high-quality JPEG works across every browser, Electron, and Canvas PNG export
+  const jpeg = canvas.toDataURL('image/jpeg', 0.86);
+  if (jpeg.startsWith('data:image/jpeg')) {
+    return jpeg;
   }
-  return canvas.toDataURL('image/jpeg', 0.85);
+  return canvas.toDataURL('image/png');
 }

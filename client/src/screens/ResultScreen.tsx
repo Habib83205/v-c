@@ -14,7 +14,7 @@ import type {
   CharacterDefinition,
   PlayerProfile,
 } from '../../../shared/types';
-import { ProfileAvatar } from '../components/ProfileAvatar';
+import { resolvePlayerPortrait } from '../components/ProfileAvatar';
 import { MilestoneBadgeIcon } from '../components/MilestoneBadge';
 import { TermsFooter } from '../components/TermsFooter';
 import {
@@ -60,6 +60,7 @@ export function ResultScreen({
   const timersRef = useRef<number[]>([]);
 
   const displayName = playerProfile.name.trim() || 'ডিজাইনার ভাই';
+  const portrait = resolvePlayerPortrait(playerProfile);
   const levelInfo = computeLevelInfo(playerProfile.progress.totalXp);
 
   // Generate a brand-new Bangladeshi Newspaper edition for every single quiz session!
@@ -296,25 +297,18 @@ export function ResultScreen({
                       </div>
 
                       {/* Large User Feature Portrait Photo on Right of Hero */}
-                      <div className="sm:col-span-5 relative bg-gradient-to-b from-[#3F3F46] to-[#18181B] flex flex-col justify-between min-h-[210px] sm:min-h-[240px]">
-                        <div className="flex-1 flex items-center justify-center overflow-hidden">
-                          {playerProfile.customAvatarDataUrl ? (
-                            <img
-                              src={playerProfile.customAvatarDataUrl}
-                              alt={displayName}
-                              draggable={false}
-                              className="w-full h-full object-cover max-h-[250px]"
-                            />
-                          ) : (
-                            <div className="py-5 flex flex-col items-center gap-2">
-                              <div className="scale-125">
-                                <ProfileAvatar avatarId={playerProfile.avatarId} size="lg" />
-                              </div>
-                              <span className="font-mono text-[10px] font-bold text-[#FFC93C] uppercase">
-                                {playerProfile.designation}
-                              </span>
-                            </div>
-                          )}
+                      <div className="sm:col-span-5 relative bg-gradient-to-b from-[#4C1D95] via-[#3F3F46] to-[#18181B] flex flex-col justify-between min-h-[210px] sm:min-h-[240px]">
+                        <div className="flex-1 flex items-end justify-center overflow-hidden">
+                          <img
+                            src={portrait.src}
+                            alt={displayName}
+                            draggable={false}
+                            className={
+                              portrait.isCustomPhoto
+                                ? 'w-full h-full object-cover max-h-[250px]'
+                                : 'w-[92%] h-[92%] max-h-[230px] object-contain object-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)]'
+                            }
+                          />
                         </div>
                         <div className="bg-[#18181B]/95 px-2.5 py-1.5 text-[10px] font-bold text-[#FFC93C] leading-snug">
                           {edition.photoCaption}
