@@ -82,17 +82,24 @@ export function normalizePlayerProfile(parsed: Partial<PlayerProfile>): PlayerPr
   };
 }
 
+function cloneDefaultProfile(): PlayerProfile {
+  return {
+    ...DEFAULT_PLAYER_PROFILE,
+    progress: { ...DEFAULT_PLAYER_PROFILE.progress },
+  };
+}
+
 export function loadPlayerProfile(): PlayerProfile {
-  if (typeof window === 'undefined') return { ...DEFAULT_PLAYER_PROFILE };
+  if (typeof window === 'undefined') return cloneDefaultProfile();
   try {
     const raw =
       window.localStorage.getItem(PLAYER_PROFILE_KEY) ??
       window.localStorage.getItem(LEGACY_PROFILE_KEY);
-    if (!raw) return { ...DEFAULT_PLAYER_PROFILE };
+    if (!raw) return cloneDefaultProfile();
     const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
     return normalizePlayerProfile(parsed);
   } catch {
-    return { ...DEFAULT_PLAYER_PROFILE };
+    return cloneDefaultProfile();
   }
 }
 

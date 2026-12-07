@@ -142,6 +142,9 @@ function drawAgencySeal(ctx: CanvasRenderingContext2D, cx: number, cy: number, r
  * Renders a crisp 1080x1350 (4:5 poster) PNG of the hanging V&C.exe Graphic Designer ID Card.
  */
 export async function renderIdCardCanvas(profile: PlayerProfile): Promise<HTMLCanvasElement> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
   const width = 1080;
   const height = 1350;
   const canvas = document.createElement('canvas');

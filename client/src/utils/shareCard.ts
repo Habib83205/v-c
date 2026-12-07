@@ -92,6 +92,9 @@ export async function downloadShareCardPng(
   character: CharacterDefinition,
   playerProfile?: PlayerProfile
 ): Promise<void> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
   const width = 1200;
   const height = 630;
   const canvas = document.createElement('canvas');

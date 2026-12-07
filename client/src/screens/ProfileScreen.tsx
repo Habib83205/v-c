@@ -34,6 +34,7 @@ import { MilestoneBadgeIcon } from '../components/MilestoneBadge';
 import {
   ALL_MILESTONE_BADGES,
   MAX_LEVEL,
+  claimSignupGrants,
   computeLevelInfo,
   getMilestoneBadge,
   getUnlockedBadges,
@@ -201,6 +202,7 @@ export function ProfileScreen({
   };
 
   const persistNow = (overrides?: Partial<PlayerProfile>, customNotice?: string) => {
+    const grantResult = claimSignupGrants(profile.progress);
     const next: PlayerProfile = {
       ...profile,
       name: (overrides?.name ?? name).trim() || 'Unnamed Designer',
@@ -216,7 +218,7 @@ export function ProfileScreen({
       copingStyle: overrides?.copingStyle ?? copingStyle,
       onboarded: true,
       progress: {
-        ...profile.progress,
+        ...grantResult.updatedProgress,
         equippedBadgeLevel:
           overrides?.progress?.equippedBadgeLevel !== undefined
             ? overrides.progress.equippedBadgeLevel
@@ -224,7 +226,11 @@ export function ProfileScreen({
       },
     };
     onSaveProfile(next);
-    showNotice(customNotice ?? 'Saved to localStorage!');
+    showNotice(
+      grantResult.granted
+        ? `Saved + ${grantResult.totalGranted} PTS Signup Grant credited!`
+        : (customNotice ?? 'Saved to localStorage!')
+    );
   };
 
   const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -305,9 +311,12 @@ export function ProfileScreen({
   };
 
   const handleResetAccount = () => {
-    if (!window.confirm('Reset local account data (name, photo, XP, levels & badges)?')) return;
+    if (!window.confirm('Reset local account data (name, photo, XP, points, levels & badges)?')) return;
     soundEngine.playClick();
-    const fresh = { ...DEFAULT_PLAYER_PROFILE };
+    const fresh: PlayerProfile = {
+      ...DEFAULT_PLAYER_PROFILE,
+      progress: { ...DEFAULT_PLAYER_PROFILE.progress },
+    };
     setName(fresh.name);
     setBio(fresh.bio);
     setAvatarId(fresh.avatarId);

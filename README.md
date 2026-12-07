@@ -6,21 +6,24 @@ An AI-powered interactive **Banglish** satirical quiz game inspired by graphic d
 
 ## Download & Play (Windows `.exe`)
 
-Download the standalone portable **`V&C.exe`** directly from the [**Releases**](../../releases) page and double-click to play — no terminal or Node.js installation required!
+Download the standalone portable **`V&C.exe`** directly from the [**Releases (`v1.0.0`)**](https://github.com/Habib83205/v-c/releases/tag/v1.0.0) page and double-click to launch — no Node.js or terminal required!
 
-- Works completely out of the box with a **64-question curated Dhaka Creative Agency Banglish roast bank**, **48 character sprites**, and **20 comedy sound effects**.
+- Works completely out of the box with a **64-question curated Dhaka Creative Agency Banglish roast bank**, **48 character sprites**, and **20 loud-mastered comedy MP3 sound effects**.
 - **Optional Live AI Mode:** Copy `.env.example` to `.env` right next to `V&C.exe` and add your free-tier GroqCloud API key (`GROQ_API_KEY`) to unlock real-time AI-generated Banglish questions.
 
 ---
 
 ## Highlights
 
-- **Redesigned Comic Ensemble Welcome Banner** — All 4 agency leaders (`বড় সাহেব`, `ছোট সাহেব`, `মেজো সাহেব`, `কচি সাহেব`) in a vibrant comic hero poster with interactive click-to-roast quips and SFX.
+- **Full-Width Comic Ensemble Welcome Banner** — All 4 agency leaders (`বড় সাহেব`, `ছোট সাহেব`, `মেজো সাহেব`, `কচি সাহেব`) in a full-width comic hero poster with interactive click-to-roast quips and SFX.
 - **4 Expressive Agency Leaders × 12 Poses (48 Transparent PNG Sprites)** — `laughing`, `sarcastic_smirk`, `shocked`, `funny_angry`, `facepalm`, `thinking`, `sipping_tea`, `clapping_sarcastic`, `mic_drop_cool`, `evil_plotting`, `checking_watch`, and `celebrating_hype`, powered by Framer Motion micro-animations and zero consecutive character repeats.
-- **20 Real Comedy Sound Effects + Optional BGM** — Loud meme laugh (`haha.mp3`), Vine Boom, awkward crickets, cartoon slap, Ga Pa Da, sad drama, crowd cheer, boing, and more—with independent SFX and BGM mute toggles.
-- **3-Step Funny Onboarding & Personalized Profile** — Upload a personal avatar photo (auto-cropped and saved locally in `localStorage`) or pick from 8 custom designer icons, choose your agency designation & survival perk, and export/import your save JSON.
-- **Levels 1–999 + 100 Unique Milestone Badges** — Earn XP every question and unlock a unique roast badge every 10 levels (Lv. 10, 20, … 990 + Lv. 999) to equip on your studio pass.
-- **Live AI Satire Engine (Free-Tier Safe)** — Uses GroqCloud (`qwen/qwen3.8-27b` primary + `openai/gpt-oss-120b` / `openai/gpt-oss-20b` fallbacks) with a strict Bengali Unicode validator (`bengaliGuard`), `AI_FREE_ONLY=true` guard, deduplication, and seamless fallback to 64 curated agency questions.
+- **Web Audio API Comedy SFX Engine (20 Mastered MP3 Clips + BGM)** — Zero-latency pre-decoded `AudioBufferSourceNode` playback featuring loud `haha.mp3`, Vine Boom, awkward crickets, cartoon slap, Ga Pa Da, sad drama, crowd cheer, boing, and more—with clear ON/MUTED speaker & BGM controls.
+- **3-Step Funny Onboarding + Animated Hanging Graphic Designer ID Card** — Upload a personal photo (auto-cropped into `localStorage`) or pick from 8 custom designer icons, then watch your official purple & acid-lime PVC ID Card print step-by-step from a badge printer slot, swing on a woven lanyard + metallic clasp, get stamped with an **Official Agency Rubber Seal**, and **Download (`1080×1350` PNG)** or **Share** anytime.
+- **Agency Points Economy + Levels 1–999 & 100 Unique Milestone Badges:**
+  - **First-Signup Grants (`750 PTS` Total):** `+500 PTS` (বড় সাহেবের Grant) + `+250 PTS` (ছোট সাহেবের Grant).
+  - **Earn Rate `3x`** (`+150 PTS`) on wins, **`1.2x` (`+60 PTS`)** when your answer is **70–90% close** to the real answer, and **negative points (`-45 PTS`)** on wrong answers—tracked right alongside **EXP** and **100 unique roast badges** unlocked every 10 levels (Lv. 10, 20, … 990 + Lv. 999).
+- **Glitch Auto-Roast Terms & Conditions Modal** — Features ছোট সাহেব's 5:15 PM exit roast rule and a *"মেনে নিতে পারলাম না"* reject button that triggers an RGB glitch freakout, auto-roast popup, and automatic acceptance.
+- **Live AI Satire Engine (Free-Tier Safe)** — Uses GroqCloud (`qwen/qwen3.8-27b` primary + `openai/gpt-oss-120b` / `openai/gpt-oss-20b` fallbacks) with strict Bengali Unicode validation (`bengaliGuard`), `AI_FREE_ONLY=true` guard, deduplication, and seamless fallback.
 - **Shareable Achievement Cards** — Copy formatted Banglish results or download a crisp `1200×630` PNG achievement card.
 
 ---
@@ -44,13 +47,13 @@ vnc/
 │   └── tests/
 │       └── game.test.ts        # Unit & full HTTP integration tests
 ├── client/
-│   ├── public/assets/          # 48 character PNGs, 20 comedy MP3 SFX, hero banner
+│   ├── public/assets/          # 48 character PNGs, 20 mastered MP3 SFX, hero banner
 │   └── src/
 │       ├── components/         # TopBar, CharacterStage, SatireStamp, ProfileAvatar, MilestoneBadge, TermsFooter
 │       ├── data/               # Extensible character roster & agency T&C clauses
-│       ├── screens/            # WelcomeScreen, OnboardingScreen, ProfileScreen, QuestionScreen, ReactionScreen, ResultScreen
+│       ├── screens/            # WelcomeScreen, OnboardingScreen, IdCardScreen, ProfileScreen, QuestionScreen, ReactionScreen, ResultScreen
 │       ├── services/           # Backend API client + offline browser fallback
-│       └── utils/              # Real MP3 comedy SFX engine, Level 1-999 progression, localStorage profile, share card renderer
+│       └── utils/              # Web Audio SFX engine, Points/Level 1-999 progression, ID Card & Share Card PNG renderers, localStorage
 ├── .env.example                # Safe environment template (no real API keys)
 └── package.json                # Workspace & Electron build scripts
 ```

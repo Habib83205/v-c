@@ -79,7 +79,7 @@ const EMERGENCY_LOCAL_QUESTIONS: QuizQuestion[] = [
         id: 'C',
         text: 'অসীম ধৈর্য',
         reaction: {
-          dialogue: 'Congratulations! তুমি কর্পোরেট লাইফ পুরোটা বুঝে গেছো।',
+          dialogue: 'Congratulations! তুমি ক্রিয়েটিভ এজেন্সি লাইফ পুরোটা বুঝে গেছো!',
           expression: 'sarcastic_smirk',
         },
       },
