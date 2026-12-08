@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Volume2, VolumeX, Music, SlidersHorizontal, X } from 'lucide-react';
+import { Volume2, VolumeX, Music, SlidersHorizontal, X, Gamepad2 } from 'lucide-react';
 import type { PlayerProfile } from '../../../shared/types';
 import { ProfileAvatar } from './ProfileAvatar';
 import { MilestoneBadgeIcon } from './MilestoneBadge';
@@ -12,11 +12,16 @@ interface TopBarProps {
     | 'welcome'
     | 'onboarding'
     | 'id_card'
+    | 'hub'
     | 'profile'
     | 'loading'
     | 'question'
     | 'reaction'
-    | 'result';
+    | 'result'
+    | 'game_escape'
+    | 'game_whack'
+    | 'game_scaler'
+    | 'game_chat';
   currentQuestionNumber?: number;
   totalQuestions?: number;
   soundEnabled: boolean;
@@ -25,6 +30,7 @@ interface TopBarProps {
   onToggleSound: () => void;
   onToggleBgm: () => void;
   onOpenProfile: () => void;
+  onOpenHub?: () => void;
   onBrandClick?: () => void;
 }
 
@@ -38,6 +44,7 @@ export function TopBar({
   onToggleSound,
   onToggleBgm,
   onOpenProfile,
+  onOpenHub,
   onBrandClick,
 }: TopBarProps) {
   const [mixerOpen, setMixerOpen] = useState(false);
@@ -83,27 +90,41 @@ export function TopBar({
       className={`w-full ${
         phase === 'result'
           ? 'max-w-7xl'
-          : phase === 'welcome' || phase === 'profile'
+          : phase === 'welcome' || phase === 'profile' || phase === 'hub'
             ? 'max-w-[1160px]'
             : 'max-w-5xl'
       } mx-auto px-3 sm:px-6 pt-3.5 pb-2 flex items-center justify-between gap-2 sm:gap-3 relative z-40`}
     >
-      {/* Brand Pill */}
-      <button
-        type="button"
-        onClick={onBrandClick}
-        className="group inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white border-2 border-[#18181B] shadow-[3px_3px_0px_#18181B] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#18181B] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0px_#18181B] transition-all cursor-pointer"
-        title="Return to Welcome Screen"
-      >
-        <span className="flex items-center gap-1" aria-hidden="true">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#FF5A36] border border-[#18181B]" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#FFC93C] border border-[#18181B]" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#2EC4B6] border border-[#18181B]" />
-        </span>
-        <span className="font-mono font-bold text-sm sm:text-base tracking-tight text-[#18181B]">
-          V&amp;C<span className="text-[#FF5A36]">.exe</span>
-        </span>
-      </button>
+      {/* Brand Pill + Quick Game Hub Shortcut */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onBrandClick}
+          className="group inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white border-2 border-[#18181B] shadow-[3px_3px_0px_#18181B] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#18181B] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0px_#18181B] transition-all cursor-pointer"
+          title="Return to Welcome Screen"
+        >
+          <span className="flex items-center gap-1" aria-hidden="true">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FF5A36] border border-[#18181B]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FFC93C] border border-[#18181B]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#2EC4B6] border border-[#18181B]" />
+          </span>
+          <span className="font-mono font-bold text-sm sm:text-base tracking-tight text-[#18181B]">
+            V&amp;C<span className="text-[#FF5A36]">.exe</span>
+          </span>
+        </button>
+
+        {playerProfile.onboarded && onOpenHub && phase !== 'hub' && phase !== 'onboarding' && (
+          <button
+            type="button"
+            onClick={onOpenHub}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FFC93C] hover:bg-[#FBBF24] border-2 border-[#18181B] shadow-[3px_3px_0px_#18181B] font-display font-extrabold text-xs text-[#18181B] transition-all hover:-translate-y-0.5 cursor-pointer"
+            title="Switch to another V&C.exe Mini-Game"
+          >
+            <Gamepad2 className="w-3.5 h-3.5" strokeWidth={2.5} />
+            <span>All Games</span>
+          </button>
+        )}
+      </div>
 
       {/* Center Progress Bar (Question / Reaction Screens Only) */}
       {showProgress ? (

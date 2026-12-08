@@ -5,7 +5,54 @@ const RECENT_QUESTIONS_KEY = 'vnc_recent_questions_v1';
 const CACHED_SESSION_KEY = 'vnc_last_session_v1';
 const PLAYER_PROFILE_KEY = 'vnc_player_account_v2';
 const LEGACY_PROFILE_KEY = 'vnc_player_profile_v1';
+const MINIGAME_STATS_KEY = 'vnc_minigame_stats_v1';
 const MAX_LOCAL_HISTORY = 80;
+
+export type MiniGameId =
+  | 'roast_quiz'
+  | 'escape_515'
+  | 'revision_whack'
+  | 'logo_scaler'
+  | 'seen_or_reply';
+
+export interface MiniGameStatEntry {
+  plays: number;
+  bestScore: number;
+}
+
+export type MiniGameStatsMap = Partial<Record<MiniGameId, MiniGameStatEntry>>;
+
+export function loadMiniGameStats(): MiniGameStatsMap {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(MINIGAME_STATS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as MiniGameStatsMap;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function recordMiniGamePlay(gameId: MiniGameId, score: number): MiniGameStatsMap {
+  const current = loadMiniGameStats();
+  const prev = current[gameId] ?? { plays: 0, bestScore: 0 };
+  const updated: MiniGameStatsMap = {
+    ...current,
+    [gameId]: {
+      plays: prev.plays + 1,
+      bestScore: Math.max(prev.bestScore, Math.round(score)),
+    },
+  };
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MINIGAME_STATS_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return updated;
+}
 
 export const DEFAULT_PLAYER_PROFILE: PlayerProfile = {
   name: '',

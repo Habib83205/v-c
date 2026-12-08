@@ -13,11 +13,16 @@ import { TopBar } from './components/TopBar';
 import { WelcomeScreen } from './screens/WelcomeScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { IdCardScreen } from './screens/IdCardScreen';
+import { GameHubScreen } from './screens/GameHubScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { QuestionScreen } from './screens/QuestionScreen';
 import { ReactionScreen } from './screens/ReactionScreen';
 import { ResultScreen } from './screens/ResultScreen';
+import { Escape515Game } from './screens/games/Escape515Game';
+import { RevisionWhackGame } from './screens/games/RevisionWhackGame';
+import { LogoScalerGame } from './screens/games/LogoScalerGame';
+import { SeenOrReplyGame } from './screens/games/SeenOrReplyGame';
 import {
   CHARACTERS,
   pickRandomCharacter,
@@ -29,33 +34,47 @@ import {
   requestNewSession,
 } from './services/api';
 import {
+  awardMiniGameXp,
   awardQuestionXp,
   awardSessionCompletionXp,
   claimSignupGrants,
   type MilestoneBadge,
   type XpAwardSummary,
 } from './utils/progression';
-import { loadPlayerProfile, savePlayerProfile } from './utils/storage';
+import {
+  loadMiniGameStats,
+  loadPlayerProfile,
+  recordMiniGamePlay,
+  savePlayerProfile,
+  type MiniGameId,
+  type MiniGameStatsMap,
+} from './utils/storage';
 import { soundEngine } from './utils/sound';
 
 type GamePhase =
   | 'welcome'
   | 'onboarding'
   | 'id_card'
+  | 'hub'
   | 'profile'
   | 'loading'
   | 'question'
   | 'reaction'
-  | 'result';
+  | 'result'
+  | 'game_escape'
+  | 'game_whack'
+  | 'game_scaler'
+  | 'game_chat';
 
 export function App() {
   const [phase, setPhase] = useState<GamePhase>('welcome');
   const [returnPhase, setReturnPhase] = useState<GamePhase>('welcome');
-  const [idCardFromProfile, setIdCardFromProfile] = useState(false);
+  const [idCardReturnTo, setIdCardReturnTo] = useState<'hub' | 'profile'>('hub');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => soundEngine.isEnabled());
   const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => soundEngine.isBgmEnabled());
 
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile>(() => loadPlayerProfile());
+  const [miniGameStats, setMiniGameStats] = useState<MiniGameStatsMap>(() => loadMiniGameStats());
 
   const [session, setSession] = useState<QuizSession | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -95,16 +114,21 @@ export function App() {
   // Keep browser document.title crisp across game screens for SEO & tab clarity
   useEffect(() => {
     const titleByPhase: Record<GamePhase, string> = {
-      welcome: 'V&C.exe — Talent installed. Opportunity pending. | Banglish Agency Satire Quiz',
+      welcome: 'V&C.exe — Talent installed. Opportunity pending. | Banglish Agency Satire Arcade',
       onboarding: 'Agency Onboarding | V&C.exe',
       id_card: 'Official Agency ID Card | V&C.exe',
-      profile: 'Studio Profile & Badges | V&C.exe',
+      hub: 'Agency Game Hub (5 Games) | V&C.exe',
+      profile: 'Studio Profile & 100 Milestone Frames | V&C.exe',
       loading: 'Preparing Fresh Questions... | V&C.exe',
       question: session
         ? `Q${currentIndex + 1}/${session.questions.length} · Agency Quiz | V&C.exe`
         : 'Agency Quiz | V&C.exe',
       reaction: `${activeCharacter.satireName} Reacts | V&C.exe`,
       result: 'Front-Page Roast Edition | V&C.exe',
+      game_escape: '5:15 PM Office Escape | V&C.exe',
+      game_whack: 'Revision Whack-a-Saheb | V&C.exe',
+      game_scaler: 'Make It Pop! Logo Scaler | V&C.exe',
+      game_chat: 'Boss Chat: Seen or Reply? | V&C.exe',
     };
     document.title = titleByPhase[phase];
   }, [phase, currentIndex, session, activeCharacter]);
@@ -193,8 +217,51 @@ export function App() {
       setPhase('onboarding');
       return;
     }
-    void launchFreshSession();
-  }, [playerProfile.onboarded, launchFreshSession]);
+    soundEngine.playTransition();
+    setPhase('hub');
+  }, [playerProfile.onboarded]);
+
+  const handleOpenHub = useCallback(() => {
+    soundEngine.stopAllSfx();
+    soundEngine.playClick();
+    soundEngine.startBgmIfAllowed();
+    setPhase('hub');
+  }, []);
+
+  const handleSelectGame = useCallback(
+    (gameId: MiniGameId) => {
+      soundEngine.stopAllSfx();
+      soundEngine.playClick();
+      soundEngine.startBgmIfAllowed();
+      if (gameId === 'roast_quiz') {
+        void launchFreshSession();
+        return;
+      }
+      soundEngine.playTransition();
+      if (gameId === 'escape_515') setPhase('game_escape');
+      else if (gameId === 'revision_whack') setPhase('game_whack');
+      else if (gameId === 'logo_scaler') setPhase('game_scaler');
+      else if (gameId === 'seen_or_reply') setPhase('game_chat');
+    },
+    [launchFreshSession]
+  );
+
+  const handleCompleteMiniGame = useCallback(
+    (gameId: MiniGameId, score: number, xpEarned: number, pointsDelta: number): XpAwardSummary => {
+      const nextStats = recordMiniGamePlay(gameId, score);
+      setMiniGameStats(nextStats);
+
+      const summary = awardMiniGameXp(playerProfile.progress, xpEarned, pointsDelta);
+      const updatedProfile: PlayerProfile = {
+        ...playerProfile,
+        progress: summary.updatedProgress,
+      };
+      setPlayerProfile(updatedProfile);
+      savePlayerProfile(updatedProfile);
+      return summary;
+    },
+    [playerProfile]
+  );
 
   const handleOnboardingComplete = useCallback((completedProfile: PlayerProfile) => {
     const grantResult = claimSignupGrants(completedProfile.progress);
@@ -206,7 +273,7 @@ export function App() {
     savePlayerProfile(finalizedProfile);
     prefetchedSessionRef.current = null;
     setJustClaimedSignupGrant(grantResult.granted);
-    setIdCardFromProfile(false);
+    setIdCardReturnTo('hub');
     setPhase('id_card');
   }, []);
 
@@ -396,6 +463,7 @@ export function App() {
           onToggleSound={handleToggleSound}
           onToggleBgm={handleToggleBgm}
           onOpenProfile={handleOpenProfile}
+          onOpenHub={handleOpenHub}
           onBrandClick={handleReturnHome}
         />
       )}
@@ -450,13 +518,43 @@ export function App() {
             <IdCardScreen
               profile={playerProfile}
               showSignupGrantBanner={justClaimedSignupGrant}
-              ctaLabel={idCardFromProfile ? 'Back to Profile' : 'Enter Agency & Start Game'}
+              ctaLabel={
+                idCardReturnTo === 'profile'
+                  ? 'Back to Profile'
+                  : 'Enter Agency Game Hub'
+              }
               onContinue={() => {
-                if (idCardFromProfile) {
+                soundEngine.stopAllSfx();
+                if (idCardReturnTo === 'profile') {
                   setPhase('profile');
                 } else {
-                  void launchFreshSession(playerProfile);
+                  setPhase('hub');
                 }
+              }}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'hub' && (
+          <motion.div
+            key="hub"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <GameHubScreen
+              playerProfile={playerProfile}
+              miniGameStats={miniGameStats}
+              onSelectGame={handleSelectGame}
+              onOpenProfile={handleOpenProfile}
+              onOpenIdCard={() => {
+                soundEngine.stopAllSfx();
+                soundEngine.playTransition();
+                setJustClaimedSignupGrant(false);
+                setIdCardReturnTo('hub');
+                setPhase('id_card');
               }}
             />
           </motion.div>
@@ -477,7 +575,7 @@ export function App() {
               onOpenIdCard={() => {
                 soundEngine.playTransition();
                 setJustClaimedSignupGrant(false);
-                setIdCardFromProfile(true);
+                setIdCardReturnTo('profile');
                 setPhase('id_card');
               }}
               onReplayOnboarding={() => {
@@ -561,8 +659,86 @@ export function App() {
               sessionPointsDelta={sessionPointsDelta}
               sessionUnlockedBadges={sessionUnlockedBadges}
               onOpenProfile={handleOpenProfile}
+              onBackToHub={handleOpenHub}
               onPlayAgain={() => void launchFreshSession()}
               isStartingAgain={false}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'game_escape' && (
+          <motion.div
+            key="game_escape"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <Escape515Game
+              playerProfile={playerProfile}
+              bestScore={miniGameStats.escape_515?.bestScore ?? 0}
+              onComplete={(score, xp, pts) => handleCompleteMiniGame('escape_515', score, xp, pts)}
+              onBackToHub={handleOpenHub}
+              onOpenProfile={handleOpenProfile}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'game_whack' && (
+          <motion.div
+            key="game_whack"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <RevisionWhackGame
+              bestScore={miniGameStats.revision_whack?.bestScore ?? 0}
+              onComplete={(score, xp, pts) =>
+                handleCompleteMiniGame('revision_whack', score, xp, pts)
+              }
+              onBackToHub={handleOpenHub}
+              onOpenProfile={handleOpenProfile}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'game_scaler' && (
+          <motion.div
+            key="game_scaler"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <LogoScalerGame
+              bestScore={miniGameStats.logo_scaler?.bestScore ?? 0}
+              onComplete={(score, xp, pts) => handleCompleteMiniGame('logo_scaler', score, xp, pts)}
+              onBackToHub={handleOpenHub}
+              onOpenProfile={handleOpenProfile}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'game_chat' && (
+          <motion.div
+            key="game_chat"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <SeenOrReplyGame
+              bestScore={miniGameStats.seen_or_reply?.bestScore ?? 0}
+              onComplete={(score, xp, pts) =>
+                handleCompleteMiniGame('seen_or_reply', score, xp, pts)
+              }
+              onBackToHub={handleOpenHub}
+              onOpenProfile={handleOpenProfile}
             />
           </motion.div>
         )}

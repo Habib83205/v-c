@@ -420,8 +420,8 @@ export function WelcomeScreen({
                     },
                     {
                       num: '02',
-                      title: '১০টা ক্রিয়েটিভ এজেন্সি প্রশ্নের মুখোমুখি হও',
-                      desc: 'প্রতিটি রাউন্ডে প্রজেক্ট অ্যাসাইনমেন্ট, রিভিশন আর অফিস পলিটিক্স নিয়ে ১০টা টাটকা Banglish প্রশ্ন আসবে। মনে রেখো—এখানে লজিক্যাল উত্তর প্রায়ই অফিশিয়ালি ভুল!',
+                      title: 'Agency Game Hub থেকে ৫টা ফানি অফিস গেম বেছে নাও',
+                      desc: 'AI Agency Roast Quiz ছাড়াও আছে 5:15 PM Office Escape, Revision Whack-a-Saheb, Make It Pop! Logo Scaler আর Boss Chat: Seen or Reply—সব গেমেই XP ও Points জমা হবে!',
                     },
                     {
                       num: '03',

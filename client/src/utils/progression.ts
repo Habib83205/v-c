@@ -385,6 +385,24 @@ export function awardSessionCompletionXp(
   });
 }
 
+/**
+ * Awards XP & Agency Points upon completing any V&C.exe arcade mini-game,
+ * automatically leveling up and unlocking milestone badges & profile frames!
+ */
+export function awardMiniGameXp(
+  progress: PlayerProgress,
+  xpEarned: number,
+  pointsDelta: number
+): XpAwardSummary {
+  return applyXpDelta(progress, Math.max(0, Math.round(xpEarned)), {
+    pointsDelta: Math.round(pointsDelta),
+    outcomeType: pointsDelta >= 0 ? 'win' : 'wrong',
+    closenessPercent: 100,
+    multiplierLabel: 'ARCADE',
+    sessionsDelta: 1,
+  });
+}
+
 function applyXpDelta(
   progress: PlayerProgress,
   xpEarned: number,

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import {
   Check,
   Download,
+  Gamepad2,
   Newspaper,
   Printer,
   RotateCcw,
@@ -37,6 +38,7 @@ interface ResultScreenProps {
   sessionPointsDelta: number;
   sessionUnlockedBadges: MilestoneBadge[];
   onOpenProfile: () => void;
+  onBackToHub: () => void;
   onPlayAgain: () => void;
   isStartingAgain: boolean;
 }
@@ -49,6 +51,7 @@ export function ResultScreen({
   sessionPointsDelta,
   sessionUnlockedBadges,
   onOpenProfile,
+  onBackToHub,
   onPlayAgain,
   isStartingAgain,
 }: ResultScreenProps) {
@@ -334,6 +337,19 @@ export function ResultScreen({
           >
             <Share2 className="w-4 h-4" strokeWidth={2.5} />
             <span>{sharing ? 'Sharing...' : 'Share Paper'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.stopAllSfx();
+              soundEngine.playClick();
+              onBackToHub();
+            }}
+            className="brutal-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[#FFFBF2] text-[#18181B] font-display font-extrabold text-xs sm:text-sm cursor-pointer"
+          >
+            <Gamepad2 className="w-4 h-4" strokeWidth={2.5} />
+            <span>All Games</span>
           </button>
 
           <motion.button
