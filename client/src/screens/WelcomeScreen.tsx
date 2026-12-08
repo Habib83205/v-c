@@ -99,9 +99,9 @@ export function WelcomeScreen({
 
   return (
     <div className="relative w-full h-screen min-h-[540px] overflow-hidden bg-[#140E24] select-none flex flex-col justify-between">
-      {/* FULL-BLEED BORDERLESS 16:9 CINEMATIC AGENCY STUDIO KEY ART (100% EXACT FACES + BOSS SHADES) */}
+      {/* FULL-BLEED BORDERLESS 16:9 CINEMATIC AGENCY STUDIO KEY ART (DISTINCT EYEWEAR + FIXED BOSS POSE) */}
       <motion.img
-        src="/assets/hero-banner.jpg?v=4"
+        src="/assets/hero-banner.jpg?v=5"
         alt="V&C.exe — Creative Agency Studio with কচি সাহেব, ছোট সাহেব, মেজো সাহেব ও বড় সাহেব"
         draggable={false}
         initial={{ scale: 1.03, opacity: 0.88 }}
@@ -218,14 +218,14 @@ export function WelcomeScreen({
       </header>
 
       {/* TOP-CENTER HERO LOGO & TAGLINE */}
-      <div className="pointer-events-none relative z-20 flex flex-col items-center text-center -mt-4 sm:-mt-8 px-4">
+      <div className="pointer-events-none relative z-20 flex flex-col items-center text-center mt-1 sm:mt-0 px-4">
         <motion.div
           initial={{ opacity: 0, y: -14, scale: 0.92, rotate: -3 }}
           animate={{ opacity: 1, y: 0, scale: 1, rotate: -2.2 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           className="relative inline-flex items-baseline"
         >
-          <h1 className="font-display font-black text-5xl sm:text-7xl md:text-[82px] tracking-tight leading-none drop-shadow-[0_6px_16px_rgba(0,0,0,0.65)]">
+          <h1 className="font-display font-black text-4xl sm:text-6xl md:text-[72px] tracking-tight leading-none drop-shadow-[0_6px_16px_rgba(0,0,0,0.65)]">
             <span className="text-white">V&amp;C</span>
             <span className="relative inline-block text-[#FFD43B] ml-0.5">
               .exe
