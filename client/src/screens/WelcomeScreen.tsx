@@ -99,9 +99,9 @@ export function WelcomeScreen({
 
   return (
     <div className="relative w-full h-screen min-h-[540px] overflow-hidden bg-[#140E24] select-none flex flex-col justify-between">
-      {/* FULL-BLEED BORDERLESS 16:9 CINEMATIC AGENCY STUDIO KEY ART (100% EXACT OFFICIAL FACES) */}
+      {/* FULL-BLEED BORDERLESS 16:9 CINEMATIC AGENCY STUDIO KEY ART (100% EXACT FACES + BOSS SHADES) */}
       <motion.img
-        src="/assets/hero-banner.jpg?v=3"
+        src="/assets/hero-banner.jpg?v=4"
         alt="V&C.exe — Creative Agency Studio with কচি সাহেব, ছোট সাহেব, মেজো সাহেব ও বড় সাহেব"
         draggable={false}
         initial={{ scale: 1.03, opacity: 0.88 }}
