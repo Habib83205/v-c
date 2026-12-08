@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Check,
   Download,
+  Newspaper,
   Printer,
   RotateCcw,
   Share2,
@@ -12,7 +13,7 @@ import type {
   CharacterDefinition,
   PlayerProfile,
 } from '../../../shared/types';
-import { resolvePlayerPortrait } from '../components/ProfileAvatar';
+import { NewspaperFrontPage } from '../components/NewspaperFrontPage';
 import { MilestoneBadgeIcon } from '../components/MilestoneBadge';
 import { TermsFooter } from '../components/TermsFooter';
 import {
@@ -23,6 +24,7 @@ import {
 import {
   generateNewspaperEdition,
   toBanglaDigits,
+  type NewspaperEdition,
 } from '../utils/newspaperGenerator';
 import { downloadNewspaperPng, shareNewspaper } from '../utils/newspaperExport';
 import { soundEngine } from '../utils/sound';
@@ -57,22 +59,17 @@ export function ResultScreen({
   const [toast, setToast] = useState<string | null>(null);
   const timersRef = useRef<number[]>([]);
 
-  const displayName = playerProfile.name.trim() || 'ডিজাইনার ভাই';
-  const portrait = resolvePlayerPortrait(playerProfile);
   const levelInfo = computeLevelInfo(playerProfile.progress.totalXp);
 
-  // Fresh Bangladeshi broadsheet edition generated on every quiz completion
-  const edition = useMemo(
-    () =>
-      generateNewspaperEdition(
-        achievement,
-        featuredCharacter,
-        playerProfile,
-        sessionXpEarned,
-        sessionPointsDelta
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [achievement.title, achievement.statusLine, featuredCharacter.id]
+  // Fresh random Bangladeshi newspaper (1 of 5 unique layouts) generated on every quiz completion
+  const [edition, setEdition] = useState<NewspaperEdition>(() =>
+    generateNewspaperEdition(
+      achievement,
+      featuredCharacter,
+      playerProfile,
+      sessionXpEarned,
+      sessionPointsDelta
+    )
   );
 
   const showToast = (msg: string) => {
@@ -119,7 +116,7 @@ export function ResultScreen({
         sessionPointsDelta
       );
       soundEngine.playClip('ding', 0.95);
-      showToast('High-res Newspaper PNG downloaded!');
+      showToast(`${edition.mastheadName} PNG downloaded!`);
     } catch {
       soundEngine.playLogicalWrong();
       showToast('Download failed — please retry.');
@@ -155,6 +152,21 @@ export function ResultScreen({
     setPrintRun((n) => n + 1);
   };
 
+  const handleSwitchPaper = () => {
+    soundEngine.playClick();
+    setEdition((prev) =>
+      generateNewspaperEdition(
+        achievement,
+        featuredCharacter,
+        playerProfile,
+        sessionXpEarned,
+        sessionPointsDelta,
+        prev.layoutId
+      )
+    );
+    setPrintRun((n) => n + 1);
+  };
+
   return (
     <main className="w-full max-w-7xl mx-auto px-3 sm:px-6 flex-1 flex flex-col justify-between py-2.5 sm:py-4 gap-4">
       {/* FULL-PAGE-WIDTH BANGLADESHI NEWSPAPER PRINTING PRESS STAGE */}
@@ -162,7 +174,7 @@ export function ResultScreen({
         <div className="relative rounded-3xl border-[3px] border-[#18181B] shadow-[6px_6px_0px_#18181B] bg-[#27272A] p-2.5 sm:p-4 pr-7 sm:pr-10 overflow-hidden">
           {/* Press Top Ribbon */}
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
-            <div className="inline-flex items-center gap-2">
+            <div className="inline-flex items-center gap-2 flex-wrap">
               <span
                 className={`w-2.5 h-2.5 rounded-full ${
                   isPrinting ? 'bg-[#FF5A36] animate-ping' : 'bg-[#2EC4B6]'
@@ -173,15 +185,33 @@ export function ResultScreen({
                   ? `ROTARY PRESS ACTIVE · PRINTING ${edition.mastheadName}...`
                   : `${edition.mastheadName} · সংখ্যা #${toBanglaDigits(edition.editionNumber)}`}
               </span>
+              <span
+                className="px-2 py-0.5 rounded-full font-display text-[10px] font-extrabold text-white"
+                style={{ backgroundColor: edition.theme.primaryColor }}
+              >
+                {edition.theme.badgeText}
+              </span>
             </div>
-            <button
-              type="button"
-              onClick={handleReprint}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#FFC93C] font-mono text-[10px] font-bold cursor-pointer transition-colors"
-            >
-              <Printer className="w-3 h-3" />
-              <span>Re-Print Press</span>
-            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSwitchPaper}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFC93C] hover:bg-[#FBBF24] text-[#18181B] font-mono text-[10px] font-extrabold cursor-pointer transition-colors"
+                title="অন্য পত্রিকায় নতুন লেআউটে ছাপাও!"
+              >
+                <Newspaper className="w-3 h-3" />
+                <span>অন্য পত্রিকা</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleReprint}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#FFC93C] font-mono text-[10px] font-bold cursor-pointer transition-colors"
+              >
+                <Printer className="w-3 h-3" />
+                <span>Re-Print</span>
+              </button>
+            </div>
           </div>
 
           {/* Right-Edge Mechanical Rotary Press Feed Slot */}
@@ -206,7 +236,7 @@ export function ResultScreen({
           {/* Overflow-clipped Viewport: Newspaper Emerges Slowly Right -> Left */}
           <div className="overflow-hidden rounded-xl">
             <motion.article
-              key={`news-print-${printRun}`}
+              key={`news-print-${edition.layoutId}-${printRun}`}
               initial={{ x: '104%' }}
               animate={{
                 x: ['104%', '82%', '59%', '36%', '14%', '0%'],
@@ -216,235 +246,14 @@ export function ResultScreen({
                 times: [0, 0.2, 0.42, 0.64, 0.85, 1],
                 ease: ['easeOut', 'easeInOut', 'easeOut', 'easeInOut', 'easeOut'],
               }}
-              className="w-full bg-[#FCFAF4] text-[#18181B] border border-[#D4D0C4] shadow-[0_14px_30px_rgba(0,0,0,0.45)] p-4 sm:p-6 md:p-8 text-left"
             >
-              {/* 1. AUTHENTIC BANGLADESHI BROADSHEET MASTHEAD */}
-              <header className="text-center pb-2.5 border-b-[2.5px] border-[#18181B]">
-                <div className="flex items-baseline justify-center gap-2.5 sm:gap-4 flex-wrap">
-                  <span className="font-display font-black text-4xl sm:text-6xl md:text-7xl leading-none tracking-tight text-[#C81E35]">
-                    {edition.mastheadLeft}
-                  </span>
-                  <span className="font-display font-black text-4xl sm:text-6xl md:text-7xl leading-none tracking-tight text-[#18181B]">
-                    {edition.mastheadRight}
-                  </span>
-                </div>
-                <p className="mt-1.5 text-[11px] sm:text-xs font-bold text-[#52525B] tracking-wide">
-                  {edition.mastheadTagline}
-                </p>
-              </header>
-
-              {/* 2. METADATA STRIP */}
-              <div className="mt-1 py-1.5 border-t border-b border-[#3F3F46] flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs">
-                <span className="font-bold text-[#18181B]">{edition.dateLineBn}</span>
-                <span className="text-[#52525B] hidden md:inline">{edition.priceLine}</span>
-                <span className="font-mono font-extrabold text-[#C81E35]">{edition.website}</span>
-                <span className="text-[#52525B] font-semibold">{edition.pagesLabel}</span>
-              </div>
-
-              {/* 3. TOP 3 COLOR-BLOCK PROMO STRIPS */}
-              <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                {edition.topPromos.map((promo, idx) => (
-                  <div
-                    key={idx}
-                    className="relative flex items-stretch justify-between overflow-hidden text-white min-h-[88px]"
-                    style={{ backgroundColor: promo.bg }}
-                  >
-                    <div className="flex-1 p-3 pr-2 flex flex-col justify-between">
-                      <p className="font-bold text-xs sm:text-sm leading-snug line-clamp-3">
-                        {promo.headline}
-                      </p>
-                      <span className="mt-1.5 text-[10px] font-semibold opacity-90">
-                        {promo.section} · {promo.page}
-                      </span>
-                    </div>
-                    <div className="w-20 sm:w-24 bg-white/15 flex items-end justify-center shrink-0 pt-1">
-                      <img
-                        src={promo.character.expressions[promo.expression]}
-                        alt={promo.character.satireName}
-                        draggable={false}
-                        className="w-18 h-18 sm:w-22 sm:h-22 object-contain object-bottom"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* 4. GIANT FULL-PAGE BROADSHEET HEADLINE BANNER (REAL BANGLADESHI NEWSPAPER STYLE!) */}
-              <div className="mt-4 pt-3 border-t-[6px] border-[#C81E35] pb-3.5 border-b-2 border-[#18181B]">
-                <span className="inline-block px-2.5 py-0.5 bg-[#C81E35] text-white font-extrabold text-xs uppercase tracking-wider mb-2">
-                  {edition.breakingTag}
-                </span>
-                <h1 className="font-display font-black text-2xl sm:text-4xl md:text-[46px] lg:text-[52px] text-[#18181B] leading-[1.15] tracking-tight">
-                  {edition.mainHeadline}
-                </h1>
-                <p className="mt-2.5 text-sm sm:text-base md:text-lg font-semibold text-[#3F3F46] leading-snug">
-                  {edition.mainSubhead}
-                </p>
-              </div>
-
-              {/* 5. MAIN BODY: MULTI-COLUMN STORY + BIG FEATURE PHOTO (9 COLS) | RIGHT SIDEBAR (3 COLS) */}
-              <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
-                {/* LEFT 9 COLS: STORY + LARGE FEATURE PORTRAIT + BOTTOM STRIP */}
-                <div className="lg:col-span-9 flex flex-col justify-between gap-4">
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                    {/* Left Text Columns (7 cols) */}
-                    <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-[13px] leading-relaxed text-[#27272A]">
-                      {/* Column 1 */}
-                      <div className="space-y-2.5">
-                        <p className="font-bold text-[#18181B] text-[13px] sm:text-sm">
-                          {edition.leadParagraph}
-                        </p>
-                        <div className="border-b-[1.5px] border-[#18181B] pb-1 font-extrabold text-[11px] text-[#C81E35]">
-                          {edition.byline}
-                        </div>
-                        <h3 className="font-extrabold text-sm text-[#C81E35]">
-                          {edition.columnOneTitle}
-                        </h3>
-                        <p>{edition.columnOneBody}</p>
-                      </div>
-
-                      {/* Column 2 */}
-                      <div className="space-y-2.5 sm:border-l sm:border-[#D4D0C4] sm:pl-4">
-                        <h3 className="font-extrabold text-sm text-[#18181B]">
-                          {edition.columnTwoTitle}
-                        </h3>
-                        <p>{edition.columnTwoBody}</p>
-                        <blockquote className="bg-[#FFF3CC] border-l-4 border-[#C81E35] px-3 py-2.5 font-bold text-[#18181B] text-xs sm:text-[13px]">
-                          {edition.columnThreeQuote}
-                        </blockquote>
-                        <p>{edition.columnThreeBody}</p>
-                      </div>
-                    </div>
-
-                    {/* Large Feature Player Portrait Photo (5 cols) */}
-                    <div className="md:col-span-5 flex flex-col border border-[#18181B]/25 bg-gradient-to-b from-[#4C1D95] via-[#3F3F46] to-[#18181B] overflow-hidden">
-                      <div className="aspect-[4/4.2] w-full flex items-end justify-center overflow-hidden">
-                        <img
-                          src={portrait.src}
-                          alt={displayName}
-                          draggable={false}
-                          className={
-                            portrait.isCustomPhoto
-                              ? 'w-full h-full object-cover'
-                              : 'w-[92%] h-[92%] object-contain object-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)]'
-                          }
-                        />
-                      </div>
-                      <div className="bg-[#18181B] px-3 py-2 text-[11px] font-bold text-[#FFC93C] leading-snug">
-                        {edition.photoCaption}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* BOTTOM EDITORIAL STRIP */}
-                  <div className="pt-3 border-t-[4px] border-[#5EB9C7] grid grid-cols-1 sm:grid-cols-12 gap-4 items-stretch">
-                    {/* Official Scorecard */}
-                    <div className="sm:col-span-4 bg-[#18181B] text-white flex flex-col justify-between">
-                      <div className="bg-[#FFC93C] text-[#18181B] text-center font-mono text-[11px] font-black py-1 tracking-wider">
-                        OFFICIAL SCORECARD
-                      </div>
-                      <div className="p-3 space-y-1.5 font-mono text-xs">
-                        <div className="flex justify-between">
-                          <span className="text-[#A1A1AA]">LEVEL</span>
-                          <span className="font-extrabold text-[#FFC93C]">LV.{levelInfo.level}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-[#A1A1AA]">SESSION XP</span>
-                          <span className="font-extrabold text-[#2EC4B6]">+{sessionXpEarned} XP</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-[#A1A1AA]">SESSION PTS</span>
-                          <span
-                            className={`font-extrabold ${
-                              sessionPointsDelta >= 0 ? 'text-[#B8EA14]' : 'text-[#FF5A36]'
-                            }`}
-                          >
-                            {sessionPointsDelta >= 0
-                              ? `+${sessionPointsDelta} PTS`
-                              : `${sessionPointsDelta} PTS`}
-                          </span>
-                        </div>
-                        <div className="flex justify-between border-t border-white/15 pt-1">
-                          <span className="text-[#A1A1AA]">TOTAL PTS</span>
-                          <span className="font-extrabold text-white">
-                            {playerProfile.progress.points ?? 0} PTS
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Center Bottom Breaking Headline + Popping Mascot */}
-                    <div className="sm:col-span-5 flex items-end justify-between gap-2">
-                      <div className="flex-1 self-start">
-                        <span className="font-extrabold text-[11px] text-[#268B9E] uppercase">
-                          {edition.bottomSection}
-                        </span>
-                        <h3 className="mt-1 font-display font-extrabold text-base sm:text-lg text-[#18181B] leading-snug">
-                          {edition.bottomHeadline}
-                        </h3>
-                      </div>
-                      <motion.img
-                        src={edition.mascotCharacter.expressions[achievement.recommendedExpression]}
-                        alt={edition.mascotCharacter.satireName}
-                        animate={{ y: [0, -4, 0] }}
-                        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-                        draggable={false}
-                        className="w-24 h-24 sm:w-28 sm:h-28 object-contain object-bottom shrink-0 drop-shadow-[0_3px_0_rgba(24,24,27,0.18)]"
-                      />
-                    </div>
-
-                    {/* Editorial Column */}
-                    <div className="sm:col-span-3 sm:border-l sm:border-[#D4D0C4] sm:pl-3 text-xs leading-relaxed">
-                      <span className="font-extrabold text-[11px] text-[#C81E35] block mb-1">
-                        {edition.bottomEditorialTitle}
-                      </span>
-                      <p className="text-[#27272A]">{edition.bottomEditorialBody}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* RIGHT 3 COLS: 3 OTHER FUNNY BANGLADESHI AGENCY STORIES */}
-                <aside className="lg:col-span-3 lg:border-l lg:border-[#D4D0C4] lg:pl-4 flex flex-col gap-3.5">
-                  {edition.sideStories.map((story, idx) => (
-                    <div
-                      key={idx}
-                      className={
-                        idx > 0
-                          ? `pt-3 border-t-[3px] ${
-                              idx === 2 ? 'border-[#EA9A3C]' : 'border-[#268B9E]'
-                            }`
-                          : ''
-                      }
-                    >
-                      <span
-                        className={`block font-extrabold text-[11px] ${
-                          idx === 2 ? 'text-[#C26D18]' : 'text-[#268B9E]'
-                        }`}
-                      >
-                        {story.section}
-                      </span>
-                      <h4 className="mt-0.5 font-display font-extrabold text-sm text-[#18181B] leading-snug">
-                        {story.headline}
-                      </h4>
-                      <div
-                        className="mt-1.5 h-22 w-full border border-[#D4D0C4] flex items-end justify-center overflow-hidden"
-                        style={{ backgroundColor: story.character.surfaceTint }}
-                      >
-                        <img
-                          src={story.character.expressions[story.expression]}
-                          alt={story.character.satireName}
-                          draggable={false}
-                          className="h-[92%] w-auto object-contain object-bottom"
-                        />
-                      </div>
-                      <p className="mt-1.5 text-xs text-[#3F3F46] leading-snug">{story.excerpt}</p>
-                      <div className="mt-1 text-right font-bold text-[10px] text-[#71717A]">
-                        {story.page}
-                      </div>
-                    </div>
-                  ))}
-                </aside>
-              </div>
+              <NewspaperFrontPage
+                edition={edition}
+                achievement={achievement}
+                playerProfile={playerProfile}
+                sessionXpEarned={sessionXpEarned}
+                sessionPointsDelta={sessionPointsDelta}
+              />
             </motion.article>
           </div>
         </div>

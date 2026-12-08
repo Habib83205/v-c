@@ -6,6 +6,25 @@ import type {
 import { CHARACTERS } from '../data/characters';
 import { computeLevelInfo } from './progression';
 
+export type NewspaperLayoutId =
+  | 'bangladesh_pending'
+  | 'doinik_faak'
+  | 'kajer_kontho'
+  | 'creative_somachar'
+  | 'banglar_bokbok';
+
+export interface NewspaperTheme {
+  layoutId: NewspaperLayoutId;
+  paperBg: string;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  borderColor: string;
+  quoteBg: string;
+  badgeText: string;
+  layoutLabel: string;
+}
+
 export interface NewspaperPromo {
   bg: string;
   section: string;
@@ -26,6 +45,8 @@ export interface NewspaperSideStory {
 
 export interface NewspaperEdition {
   editionNumber: number;
+  layoutId: NewspaperLayoutId;
+  theme: NewspaperTheme;
   mastheadName: string;
   mastheadLeft: string;
   mastheadRight: string;
@@ -55,46 +76,123 @@ export interface NewspaperEdition {
   mascotCharacter: CharacterDefinition;
 }
 
-const EDITION_COUNTER_KEY = 'vnc_newspaper_edition_idx_v2';
+const EDITION_COUNTER_KEY = 'vnc_newspaper_edition_idx_v3';
+const LAST_PAPER_KEY = 'vnc_newspaper_last_layout_v3';
 
-/**
- * Authentic Bangladeshi national broadsheet-inspired masthead names.
- */
-const MASTHEADS: Array<{
+interface MastheadSpec {
+  layoutId: NewspaperLayoutId;
   left: string;
   right: string;
   tagline: string;
   website: string;
-}> = [
+  pagesLabel: string;
+  promoColors: [string, string, string];
+  theme: NewspaperTheme;
+}
+
+/**
+ * The 5 signature Bangladeshi satirical agency newspapers — each with its own distinct layout & palette.
+ */
+export const NEWSPAPER_SPECS: MastheadSpec[] = [
   {
-    left: 'দৈনিক',
-    right: 'বাংলাদেশ',
-    tagline: 'সত্যের সন্ধানে নির্ভীক · ঢাকা সংস্করণ',
-    website: 'www.doinikbangladesh.news',
-  },
-  {
+    layoutId: 'bangladesh_pending',
     left: 'বাংলাদেশ',
-    right: 'প্রতিদিন',
-    tagline: 'সর্বাধিক পঠিত বাংলা দৈনিক · ঢাকা',
-    website: 'www.bangladeshprotidin.news',
+    right: 'পেন্ডিং',
+    tagline: 'ট্যালেন্ট ইনস্টলড, সুযোগ এখনো পেন্ডিং · ঢাকা সংস্করণ',
+    website: 'www.bangladeshpending.news',
+    pagesLabel: '২৪ পাতা · মূল সংস্করণ',
+    promoColors: ['#4D7344', '#EA6654', '#268B9E'],
+    theme: {
+      layoutId: 'bangladesh_pending',
+      paperBg: '#FCFAF4',
+      primaryColor: '#C81E35',
+      secondaryColor: '#18181B',
+      accentColor: '#268B9E',
+      borderColor: '#D4D0C4',
+      quoteBg: '#FFF3CC',
+      badgeText: 'ক্লাসিক ব্রডশিট',
+      layoutLabel: 'Classic National Broadsheet',
+    },
   },
   {
+    layoutId: 'doinik_faak',
     left: 'দৈনিক',
-    right: 'করতোয়া',
-    tagline: 'বগুড়া ও ঢাকা সংস্করণ · প্রতিদিনের কাগজ',
-    website: 'www.doinikkorotoya.news',
+    right: 'ফাঁক',
+    tagline: 'বাজেট আর সময়ের মাঝখানের আসল খবর · ঢাকা',
+    website: 'www.doinikfaak.news',
+    pagesLabel: '১৬ পাতা · ট্যাবলয়েড স্পেশাল',
+    promoColors: ['#B91C1C', '#1F2937', '#D97706'],
+    theme: {
+      layoutId: 'doinik_faak',
+      paperBg: '#FAF6EC',
+      primaryColor: '#B91C1C',
+      secondaryColor: '#111827',
+      accentColor: '#FFC93C',
+      borderColor: '#D6CFC0',
+      quoteBg: '#FEE2E2',
+      badgeText: 'ট্যাবলয়েড এক্সক্লুসিভ',
+      layoutLabel: 'Bold Red-Top Tabloid',
+    },
   },
   {
-    left: 'দৈনিক',
-    right: 'আজকের বাংলা',
-    tagline: 'স্বাধীন সংবাদপত্র · ঢাকা সংস্করণ',
-    website: 'www.ajkerbangla.news',
+    layoutId: 'kajer_kontho',
+    left: 'কাজের',
+    right: 'কণ্ঠ',
+    tagline: 'ডিজাইনারদের অব্যক্ত ব্যথা ও চা-ব্রেকের কণ্ঠস্বর',
+    website: 'www.kajerkontho.news',
+    pagesLabel: '২০ পাতা · ঐতিহ্যবাহী সংস্করণ',
+    promoColors: ['#0F5132', '#B45309', '#1E3A5F'],
+    theme: {
+      layoutId: 'kajer_kontho',
+      paperBg: '#FDFBF5',
+      primaryColor: '#0F5132',
+      secondaryColor: '#18181B',
+      accentColor: '#B45309',
+      borderColor: '#CFC8B8',
+      quoteBg: '#ECFDF5',
+      badgeText: 'হেরিটেজ সংস্করণ',
+      layoutLabel: 'Heritage Left-Sidebar Broadsheet',
+    },
   },
   {
-    left: 'দৈনিক',
-    right: 'কালবেলা',
-    tagline: 'দিনের শেষে আসল খবর · ঢাকা',
-    website: 'www.doinikkalbela.news',
+    layoutId: 'creative_somachar',
+    left: 'ক্রিয়েটিভ',
+    right: 'সমাচার',
+    tagline: 'লেয়ার, ফন্ট ও রিভিশন দুনিয়ার আধুনিক কাগজ',
+    website: 'www.creativesomachar.news',
+    pagesLabel: '৩২ পাতা · এডিটোরিয়াল ম্যাগাজিন',
+    promoColors: ['#312E81', '#E11D48', '#0D9488'],
+    theme: {
+      layoutId: 'creative_somachar',
+      paperBg: '#FFFFFF',
+      primaryColor: '#312E81',
+      secondaryColor: '#E11D48',
+      accentColor: '#B8EA14',
+      borderColor: '#E4E4E7',
+      quoteBg: '#EEF2FF',
+      badgeText: 'এডিটোরিয়াল ফিউশন',
+      layoutLabel: 'Modern Editorial Magazine Grid',
+    },
+  },
+  {
+    layoutId: 'banglar_bokbok',
+    left: 'বাংলার',
+    right: 'বকবক',
+    tagline: '৭ মিনিটের ভয়েস নোট থেকে ক্যান্টিনের গসিপ · সব এক পাতায়',
+    website: 'www.banglarbokbok.news',
+    pagesLabel: '২৮ পাতা · সানডে রোস্ট স্পেশাল',
+    promoColors: ['#EA580C', '#0284C7', '#7C3AED'],
+    theme: {
+      layoutId: 'banglar_bokbok',
+      paperBg: '#FFF8EB',
+      primaryColor: '#EA580C',
+      secondaryColor: '#18181B',
+      accentColor: '#FACC15',
+      borderColor: '#E7D5B8',
+      quoteBg: '#FFEDD5',
+      badgeText: 'সানডে স্পেশাল',
+      layoutLabel: '3-Zone Sunday Spotlight',
+    },
   },
 ];
 
@@ -147,6 +245,31 @@ function nextEditionCounter(): number {
   } catch {
     return Math.floor(Math.random() * 900) + 101;
   }
+}
+
+function pickRandomNewspaperSpec(excludeLayoutId?: NewspaperLayoutId): MastheadSpec {
+  let lastSaved: string | null = excludeLayoutId ?? null;
+  if (!lastSaved && typeof window !== 'undefined') {
+    try {
+      lastSaved = window.localStorage.getItem(LAST_PAPER_KEY);
+    } catch {
+      lastSaved = null;
+    }
+  }
+
+  const candidates = NEWSPAPER_SPECS.filter((spec) => spec.layoutId !== lastSaved);
+  const pool = candidates.length > 0 ? candidates : NEWSPAPER_SPECS;
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(LAST_PAPER_KEY, chosen.layoutId);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  return chosen;
 }
 
 interface MainStoryTemplate {
@@ -436,7 +559,8 @@ export function generateNewspaperEdition(
   featuredCharacter: CharacterDefinition,
   playerProfile: PlayerProfile,
   sessionXpEarned: number,
-  sessionPointsDelta: number
+  sessionPointsDelta: number,
+  excludeLayoutId?: NewspaperLayoutId
 ): NewspaperEdition {
   const edIdx = nextEditionCounter();
   const displayName = playerProfile.name.trim() || 'ডিজাইনার ভাই';
@@ -456,34 +580,37 @@ export function generateNewspaperEdition(
     bossName: featuredCharacter.satireName,
   };
 
-  const masthead = MASTHEADS[edIdx % MASTHEADS.length];
-  const mainTpl = MAIN_STORY_TEMPLATES[edIdx % MAIN_STORY_TEMPLATES.length];
-  const byline = REPORTER_BYLINES[edIdx % REPORTER_BYLINES.length];
+  // Pick randomly from the 5 newspapers (never repeating the immediately previous one)
+  const spec = pickRandomNewspaperSpec(excludeLayoutId);
+  const randStoryOffset = Math.floor(Math.random() * MAIN_STORY_TEMPLATES.length);
+  const mainTpl = MAIN_STORY_TEMPLATES[(edIdx + randStoryOffset) % MAIN_STORY_TEMPLATES.length];
+  const byline = REPORTER_BYLINES[(edIdx + randStoryOffset) % REPORTER_BYLINES.length];
 
-  const promoColors = ['#4D7344', '#EA6654', '#268B9E'] as const;
-  const pStart = (edIdx * 2) % PROMO_POOL.length;
+  const pStart = (edIdx * 2 + Math.floor(Math.random() * PROMO_POOL.length)) % PROMO_POOL.length;
   const topPromos: [NewspaperPromo, NewspaperPromo, NewspaperPromo] = [0, 1, 2].map((offset) => ({
     ...PROMO_POOL[(pStart + offset) % PROMO_POOL.length],
-    bg: promoColors[offset],
+    bg: spec.promoColors[offset],
   })) as [NewspaperPromo, NewspaperPromo, NewspaperPromo];
 
-  const sStart = (edIdx * 3) % SIDE_STORY_POOL.length;
+  const sStart = (edIdx * 3 + Math.floor(Math.random() * SIDE_STORY_POOL.length)) % SIDE_STORY_POOL.length;
   const sideStories: [NewspaperSideStory, NewspaperSideStory, NewspaperSideStory] = [0, 1, 2].map(
     (offset) => SIDE_STORY_POOL[(sStart + offset) % SIDE_STORY_POOL.length]
   ) as [NewspaperSideStory, NewspaperSideStory, NewspaperSideStory];
 
-  const bottomTpl = BOTTOM_HEADLINES[edIdx % BOTTOM_HEADLINES.length];
+  const bottomTpl = BOTTOM_HEADLINES[(edIdx + randStoryOffset) % BOTTOM_HEADLINES.length];
 
   return {
     editionNumber: 100 + edIdx,
-    mastheadName: `${masthead.left} ${masthead.right}`,
-    mastheadLeft: masthead.left,
-    mastheadRight: masthead.right,
-    mastheadTagline: masthead.tagline,
+    layoutId: spec.layoutId,
+    theme: spec.theme,
+    mastheadName: `${spec.left} ${spec.right}`,
+    mastheadLeft: spec.left,
+    mastheadRight: spec.right,
+    mastheadTagline: spec.tagline,
     dateLineBn: getBanglaDateString(),
     priceLine: `বর্ষ ১৪ · সংখ্যা ${toBanglaDigits(100 + edIdx)} · মূল্য: ১০ টাকা`,
-    website: masthead.website,
-    pagesLabel: '২৪ পাতা · ঢাকা সংস্করণ',
+    website: spec.website,
+    pagesLabel: spec.pagesLabel,
     topPromos,
     breakingTag: mainTpl.breakingTag,
     mainHeadline: mainTpl.headline(ctx),
