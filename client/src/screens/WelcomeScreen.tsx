@@ -6,13 +6,11 @@ import {
   Play,
   Settings,
   SlidersHorizontal,
-  Users,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import type { ExpressionId, PlayerProfile } from '../../../shared/types';
-import { CHARACTERS, WELCOME_CYCLE_POSES } from '../data/characters';
+import type { PlayerProfile } from '../../../shared/types';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { SoundControlsPanel } from '../components/SoundControlsPanel';
 import { TermsFooter } from '../components/TermsFooter';
@@ -28,7 +26,7 @@ interface WelcomeScreenProps {
   isLoading: boolean;
 }
 
-type WelcomeModal = 'how_to_play' | 'characters' | 'settings' | null;
+type WelcomeModal = 'how_to_play' | 'settings' | null;
 
 interface StudioHotspot {
   id: string;
@@ -39,22 +37,15 @@ interface StudioHotspot {
   boxClass: string;
 }
 
+// Aligned left-to-right to the 4 exact official character positions in hero-banner.jpg?v=3
 const STUDIO_HOTSPOTS: StudioHotspot[] = [
   {
-    id: 'manager',
-    satireName: 'বড় সাহেব',
-    accentBg: '#FFE4DC',
-    sfx: 'haha',
-    quip: '“বাহ! Portfolio দেখে মুগ্ধ হলাম... ইনক্রিমেন্ট নেক্সট কোয়ার্টারে ভাববো!”',
-    boxClass: 'left-[17%] top-[14%] w-[20%] h-[56%]',
-  },
-  {
-    id: 'team_leader',
-    satireName: 'মেজো সাহেব',
-    accentBg: '#DBEAFE',
-    sfx: 'vine_boom',
-    quip: '“Final_v19 ভালো হইছে, তবে আগের কালারটা একটু পপ করে দাও!”',
-    boxClass: 'left-[35%] top-[22%] w-[22%] h-[52%]',
+    id: 'co_team_leader',
+    satireName: 'কচি সাহেব',
+    accentBg: '#CCFBF1',
+    sfx: 'quack_huh',
+    quip: '“বড় প্রজেক্ট নাই তো কী? ৩২টা ব্যানার রিসাইজ রেডি আছে!”',
+    boxClass: 'left-[18%] top-[36%] w-[15%] h-[42%]',
   },
   {
     id: 'assistant_manager',
@@ -62,15 +53,23 @@ const STUDIO_HOTSPOTS: StudioHotspot[] = [
     accentBg: '#FFF4CC',
     sfx: 'ga_pa_da',
     quip: '“৫:১৫-তে অফিস ছাড়বা, তবে ৫:১৪-তে আর্জেন্ট চেঞ্জ এলে বসতেই হবে!”',
-    boxClass: 'left-[53%] top-[20%] w-[18%] h-[40%]',
+    boxClass: 'left-[31%] top-[38%] w-[15%] h-[40%]',
   },
   {
-    id: 'co_team_leader',
-    satireName: 'কচি সাহেব',
-    accentBg: '#CCFBF1',
-    sfx: 'quack_huh',
-    quip: '“বড় প্রজেক্ট নাই তো কী? ৩২টা ব্যানার রিসাইজ রেডি আছে!”',
-    boxClass: 'left-[67%] top-[32%] w-[20%] h-[42%]',
+    id: 'team_leader',
+    satireName: 'মেজো সাহেব',
+    accentBg: '#DBEAFE',
+    sfx: 'vine_boom',
+    quip: '“Final_v19 ভালো হইছে, তবে আগের কালারটা একটু পপ করে দাও!”',
+    boxClass: 'left-[45%] top-[29%] w-[17%] h-[49%]',
+  },
+  {
+    id: 'manager',
+    satireName: 'বড় সাহেব',
+    accentBg: '#FFE4DC',
+    sfx: 'haha',
+    quip: '“বাহ! Portfolio দেখে মুগ্ধ হলাম... ইনক্রিমেন্ট নেক্সট কোয়ার্টারে ভাববো!”',
+    boxClass: 'left-[60%] top-[32%] w-[16%] h-[46%]',
   },
 ];
 
@@ -84,44 +83,36 @@ export function WelcomeScreen({
 }: WelcomeScreenProps) {
   const [activeModal, setActiveModal] = useState<WelcomeModal>(null);
   const [activeHotspot, setActiveHotspot] = useState<StudioHotspot | null>(null);
-  const [poseCycleMap, setPoseCycleMap] = useState<Record<string, number>>({});
 
   const levelInfo = computeLevelInfo(playerProfile.progress.totalXp);
 
   const triggerHotspot = (spot: StudioHotspot) => {
     setActiveHotspot(spot);
+    soundEngine.stopAllSfx();
     soundEngine.playClip(spot.sfx, 0.95, 0, true);
-  };
-
-  const getCharModalExpr = (charId: string, defaultExpr: ExpressionId): ExpressionId => {
-    const count = poseCycleMap[charId];
-    if (typeof count === 'number') {
-      return WELCOME_CYCLE_POSES[count % WELCOME_CYCLE_POSES.length];
-    }
-    return defaultExpr;
   };
 
   return (
     <div className="relative w-full h-screen min-h-[540px] overflow-hidden bg-[#140E24] select-none flex flex-col justify-between">
-      {/* FULL-BLEED BORDERLESS 16:9 CINEMATIC AGENCY STUDIO KEY ART */}
+      {/* FULL-BLEED BORDERLESS 16:9 CINEMATIC AGENCY STUDIO KEY ART (100% EXACT OFFICIAL FACES) */}
       <motion.img
-        src="/assets/hero-banner.jpg?v=2"
-        alt="V&C.exe — Creative Agency Studio with বড় সাহেব, মেজো সাহেব, ছোট সাহেব ও কচি সাহেব"
+        src="/assets/hero-banner.jpg?v=3"
+        alt="V&C.exe — Creative Agency Studio with কচি সাহেব, ছোট সাহেব, মেজো সাহেব ও বড় সাহেব"
         draggable={false}
-        initial={{ scale: 1.04, opacity: 0.85 }}
+        initial={{ scale: 1.03, opacity: 0.88 }}
         animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         className="absolute inset-0 w-full h-full object-cover object-center"
       />
 
       {/* Subtle cinematic top & bottom gradient scrims so crisp typography & controls pop effortlessly */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[34%] bg-gradient-to-b from-[#0E091C]/82 via-[#191033]/35 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[32%] bg-gradient-to-b from-[#0E091C]/82 via-[#191033]/35 to-transparent"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] bg-gradient-to-t from-[#0D0819]/90 via-[#160F29]/45 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[32%] bg-gradient-to-t from-[#0D0819]/90 via-[#160F29]/45 to-transparent"
       />
 
       {/* Invisible interactive character hotspots on the studio scene */}
@@ -220,7 +211,7 @@ export function WelcomeScreen({
         </div>
       </header>
 
-      {/* TOP-CENTER HERO LOGO & TAGLINE (EXACT REFERENCE ANGLE & HIGHLIGHTER TAPE!) */}
+      {/* TOP-CENTER HERO LOGO & TAGLINE */}
       <div className="pointer-events-none relative z-20 flex flex-col items-center text-center -mt-4 sm:-mt-8 px-4">
         <motion.div
           initial={{ opacity: 0, y: -14, scale: 0.92, rotate: -3 }}
@@ -232,7 +223,7 @@ export function WelcomeScreen({
             <span className="text-white">V&amp;C</span>
             <span className="relative inline-block text-[#FFD43B] ml-0.5">
               .exe
-              {/* Neon pink comic brush underline under .exe matching reference */}
+              {/* Neon pink comic brush underline under .exe */}
               <span
                 aria-hidden="true"
                 className="absolute -bottom-1 left-0 right-0 h-1.5 sm:h-2 rounded-full bg-[#FF2E7E] -rotate-1"
@@ -253,7 +244,7 @@ export function WelcomeScreen({
           </svg>
         </motion.div>
 
-        {/* Cream-Yellow Highlighter Tagline Strip matching reference */}
+        {/* Cream-Yellow Highlighter Tagline Strip */}
         <motion.div
           initial={{ opacity: 0, y: 8, rotate: -1.5 }}
           animate={{ opacity: 1, y: 0, rotate: -1.2 }}
@@ -300,9 +291,9 @@ export function WelcomeScreen({
       {/* Spacer allowing the 4 agency characters in center frame to shine unobstructed */}
       <div className="flex-1" />
 
-      {/* BOTTOM ACTION DOCK: GLOWING YELLOW START GAME BUTTON + GHOST NAVIGATION PILLS */}
+      {/* BOTTOM ACTION DOCK: GLOWING YELLOW START GAME BUTTON + CLEAN PILLS */}
       <footer className="relative z-20 w-full px-4 pb-4 sm:pb-6 flex flex-col items-center gap-4">
-        {/* Chunky Glossy Yellow Start Game CTA with Neon Pink Rim & Comic Sparks (exact reference!) */}
+        {/* Chunky Glossy Yellow Start Game CTA with Neon Pink Rim & Comic Sparks */}
         <motion.div
           initial={{ opacity: 0, y: 18, scale: 0.94 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -339,7 +330,7 @@ export function WelcomeScreen({
           </svg>
         </motion.div>
 
-        {/* Bottom Glass Pill Bar: How to Play | Characters | Settings */}
+        {/* Bottom Glass Pill Bar: How to Play | Settings */}
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
           <button
             type="button"
@@ -347,7 +338,7 @@ export function WelcomeScreen({
               soundEngine.playClick();
               setActiveModal('how_to_play');
             }}
-            className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full bg-[#120D22]/75 backdrop-blur-md border border-white/30 hover:border-[#FFD43B] hover:bg-[#120D22]/90 text-white font-display font-bold text-xs sm:text-sm shadow-[0_6px_16px_rgba(0,0,0,0.4)] transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#120D22]/75 backdrop-blur-md border border-white/30 hover:border-[#FFD43B] hover:bg-[#120D22]/90 text-white font-display font-bold text-xs sm:text-sm shadow-[0_6px_16px_rgba(0,0,0,0.4)] transition-all cursor-pointer"
           >
             <BookOpen className="w-4 h-4 text-[#FFD43B]" />
             <span>How to Play</span>
@@ -359,30 +350,16 @@ export function WelcomeScreen({
             type="button"
             onClick={() => {
               soundEngine.playClick();
-              setActiveModal('characters');
-            }}
-            className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full bg-[#120D22]/75 backdrop-blur-md border border-white/30 hover:border-[#FFD43B] hover:bg-[#120D22]/90 text-white font-display font-bold text-xs sm:text-sm shadow-[0_6px_16px_rgba(0,0,0,0.4)] transition-all cursor-pointer"
-          >
-            <Users className="w-4 h-4 text-[#2EC4B6]" />
-            <span>Characters</span>
-          </button>
-
-          <span className="hidden sm:inline-block w-px h-5 bg-white/30" aria-hidden="true" />
-
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
               setActiveModal('settings');
             }}
-            className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full bg-[#120D22]/75 backdrop-blur-md border border-white/30 hover:border-[#FFD43B] hover:bg-[#120D22]/90 text-white font-display font-bold text-xs sm:text-sm shadow-[0_6px_16px_rgba(0,0,0,0.4)] transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#120D22]/75 backdrop-blur-md border border-white/30 hover:border-[#FFD43B] hover:bg-[#120D22]/90 text-white font-display font-bold text-xs sm:text-sm shadow-[0_6px_16px_rgba(0,0,0,0.4)] transition-all cursor-pointer"
           >
             <SlidersHorizontal className="w-4 h-4 text-[#FF5A36]" />
             <span>Settings</span>
           </button>
         </div>
 
-        {/* Subtle Terms & Conditions Trigger (opens the Glitch Auto-Roast Modal!) */}
+        {/* Subtle Terms & Conditions Trigger */}
         <div className="[&_button]:text-white/60 [&_button:hover]:text-white">
           <TermsFooter />
         </div>
@@ -411,9 +388,7 @@ export function WelcomeScreen({
                 <span className="font-display font-extrabold text-xl text-[#18181B]">
                   {activeModal === 'how_to_play'
                     ? 'কীভাবে খেলবে V&C.exe?'
-                    : activeModal === 'characters'
-                      ? 'The Saheb Squad — ৪ সাহেবের পরিচয়'
-                      : 'Audio & Volume Settings'}
+                    : 'Audio & Volume Settings'}
                 </span>
                 <button
                   type="button"
@@ -450,7 +425,7 @@ export function WelcomeScreen({
                     {
                       num: '04',
                       title: 'রাউন্ড শেষে প্রিন্ট হবে তোর নামে বাংলাদেশি পত্রিকা!',
-                      desc: 'কুইজ শেষ হলেই প্রেস থেকে তোর ছবি ও বড় হেডলাইনসহ দৈনিক পত্রিকার প্রথম পাতা প্রিন্ট হবে—ডাউনলোড ও শেয়ার করে বন্ধুদের ফ্লেক্স করো!',
+                      desc: 'কুইজ শেষ হলেই প্রেস থেকে তোর ছবি ও বড় হেডলাইনসহ ৫টি আলাদা বাংলাদেশি পত্রিকার যেকোনো একটির প্রথম পাতা প্রিন্ট হবে—ডাউনলোড ও শেয়ার করে বন্ধুদের ফ্লেক্স করো!',
                     },
                   ].map((step) => (
                     <div
@@ -473,49 +448,7 @@ export function WelcomeScreen({
                 </div>
               )}
 
-              {/* 2. MEET THE 4 CHARACTERS */}
-              {activeModal === 'characters' && (
-                <div className="space-y-3">
-                  <p className="text-xs sm:text-sm text-[#52525B]">
-                    যেকোনো সাহেবের কার্ডে ক্লিক করে তার আলাদা আলাদা পোজ আর কমেডি সাউন্ড প্রিভিউ করো!
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {CHARACTERS.map((char) => {
-                      const expr = getCharModalExpr(char.id, char.defaultExpression);
-                      return (
-                        <button
-                          key={char.id}
-                          type="button"
-                          onClick={() => {
-                            const next = (poseCycleMap[char.id] ?? -1) + 1;
-                            setPoseCycleMap((prev) => ({ ...prev, [char.id]: next }));
-                            soundEngine.playExpressionCue(
-                              WELCOME_CYCLE_POSES[next % WELCOME_CYCLE_POSES.length]
-                            );
-                          }}
-                          className="rounded-2xl border-2 border-[#18181B] shadow-[3px_3px_0px_#18181B] p-2.5 flex flex-col items-center hover:-translate-y-1 transition-transform cursor-pointer"
-                          style={{ backgroundColor: char.surfaceTint }}
-                        >
-                          <img
-                            src={char.expressions[expr]}
-                            alt={char.satireName}
-                            draggable={false}
-                            className="w-28 h-28 object-contain object-bottom"
-                          />
-                          <span className="mt-1.5 px-2.5 py-0.5 rounded-full bg-white border-[1.5px] border-[#18181B] font-display font-extrabold text-xs text-[#18181B]">
-                            {char.satireName}
-                          </span>
-                          <span className="mt-0.5 font-mono text-[10px] font-bold text-[#52525B]">
-                            {char.roleTitle}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* 3. AUDIO & VOLUME SETTINGS */}
+              {/* 2. AUDIO & VOLUME SETTINGS */}
               {activeModal === 'settings' && <SoundControlsPanel />}
             </motion.div>
           </motion.div>

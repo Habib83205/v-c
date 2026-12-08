@@ -117,6 +117,10 @@ class SoundEngine {
 
   private activeExpressionSource: AudioBufferSourceNode | null = null;
   private activeExpressionHtmlAudio: HTMLAudioElement | null = null;
+  private activeSfxNodes = new Set<{ source: AudioBufferSourceNode; gain: GainNode }>();
+  private activeHtmlAudios = new Set<HTMLAudioElement>();
+  private pendingSfxTimers = new Set<number>();
+  private sfxEpoch = 0;
   private preloaded = false;
   private unlockBound = false;
   private expressionStep = 0;
@@ -359,7 +363,7 @@ class SoundEngine {
     this.ensureContext();
     this.syncGainNodes();
     if (!value) {
-      this.stopExpressionSfx();
+      this.stopAllSfx();
     } else {
       this.preloadAll();
       this.playClip('ding', 0.8);
@@ -397,6 +401,52 @@ class SoundEngine {
     this.stopBgmLoop();
   }
 
+  /**
+   * Immediately silences all active and queued SFX (without touching subtle ambient BGM).
+   * Call on question/screen transitions so reaction clips never bleed into the next question.
+   */
+  public stopAllSfx(): void {
+    this.sfxEpoch++;
+
+    // Cancel any delayed SFX timers not yet fired
+    if (typeof window !== 'undefined') {
+      this.pendingSfxTimers.forEach((id) => window.clearTimeout(id));
+    }
+    this.pendingSfxTimers.clear();
+
+    // Smoothly mute & stop every active Web Audio SFX buffer source (prevents speaker pop)
+    const now = this.ctx?.currentTime ?? 0;
+    this.activeSfxNodes.forEach((entry) => {
+      try {
+        if (this.ctx) {
+          entry.gain.gain.cancelScheduledValues(now);
+          entry.gain.gain.setValueAtTime(entry.gain.gain.value, now);
+          entry.gain.gain.linearRampToValueAtTime(0.0001, now + 0.018);
+          entry.source.stop(now + 0.02);
+        } else {
+          entry.source.stop();
+        }
+      } catch {
+        // ignore if already ended
+      }
+    });
+    this.activeSfxNodes.clear();
+
+    // Stop any active HTMLAudioElement fallbacks
+    this.activeHtmlAudios.forEach((audio) => {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    });
+    this.activeHtmlAudios.clear();
+
+    this.activeExpressionSource = null;
+    this.activeExpressionHtmlAudio = null;
+  }
+
   private stopExpressionSfx(): void {
     if (this.activeExpressionSource) {
       try {
@@ -423,8 +473,10 @@ class SoundEngine {
     buffer: AudioBuffer,
     volume: number,
     delayMs: number,
-    exclusive: boolean
+    exclusive: boolean,
+    epoch: number
   ): void {
+    if (epoch !== this.sfxEpoch) return;
     if (!this.sfxEnabled || this.masterVolume <= 0 || this.sfxVolume <= 0) return;
     if (exclusive) {
       this.stopExpressionSfx();
@@ -438,20 +490,38 @@ class SoundEngine {
     source.connect(gain);
     gain.connect(this.sfxBusGain ?? this.masterGain ?? ctx.destination);
 
+    const entry = { source, gain };
+    this.activeSfxNodes.add(entry);
+
     if (exclusive) {
       this.activeExpressionSource = source;
-      source.onended = () => {
-        if (this.activeExpressionSource === source) {
-          this.activeExpressionSource = null;
-        }
-      };
     }
+
+    source.onended = () => {
+      this.activeSfxNodes.delete(entry);
+      if (this.activeExpressionSource === source) {
+        this.activeExpressionSource = null;
+      }
+      try {
+        source.disconnect();
+        gain.disconnect();
+      } catch {
+        // ignore
+      }
+    };
 
     const startAt = ctx.currentTime + Math.max(0, delayMs) / 1000;
     source.start(startAt);
   }
 
-  private playHtmlFallback(name: SfxName, volume: number, delayMs: number, exclusive: boolean): void {
+  private playHtmlFallback(
+    name: SfxName,
+    volume: number,
+    delayMs: number,
+    exclusive: boolean,
+    epoch: number
+  ): void {
+    if (epoch !== this.sfxEpoch) return;
     if (!this.sfxEnabled || this.masterVolume <= 0 || this.sfxVolume <= 0 || typeof window === 'undefined') {
       return;
     }
@@ -462,24 +532,41 @@ class SoundEngine {
     );
 
     const run = () => {
-      if (!this.sfxEnabled) return;
+      if (epoch !== this.sfxEpoch || !this.sfxEnabled) return;
       try {
         if (exclusive) {
           this.stopExpressionSfx();
         }
         const audio = new Audio(SFX_URLS[name]);
         audio.volume = effectiveVol;
+        this.activeHtmlAudios.add(audio);
+        audio.addEventListener(
+          'ended',
+          () => {
+            this.activeHtmlAudios.delete(audio);
+            if (this.activeExpressionHtmlAudio === audio) {
+              this.activeExpressionHtmlAudio = null;
+            }
+          },
+          { once: true }
+        );
         if (exclusive) {
           this.activeExpressionHtmlAudio = audio;
         }
-        void audio.play().catch(() => {});
+        void audio.play().catch(() => {
+          this.activeHtmlAudios.delete(audio);
+        });
       } catch {
         // ignore
       }
     };
 
     if (delayMs > 0) {
-      window.setTimeout(run, delayMs);
+      const tid = window.setTimeout(() => {
+        this.pendingSfxTimers.delete(tid);
+        run();
+      }, delayMs);
+      this.pendingSfxTimers.add(tid);
     } else {
       run();
     }
@@ -490,22 +577,23 @@ class SoundEngine {
       return;
     }
     this.preloadAll();
+    const epoch = this.sfxEpoch;
 
     const ctx = this.ensureContext();
     if (!ctx) {
-      this.playHtmlFallback(name, volume, delayMs, exclusive);
+      this.playHtmlFallback(name, volume, delayMs, exclusive, epoch);
       return;
     }
 
     const playWithBuffer = (buffer: AudioBuffer) => {
-      if (!this.sfxEnabled) return;
+      if (epoch !== this.sfxEpoch || !this.sfxEnabled) return;
       if (ctx.state === 'suspended') {
         void ctx
           .resume()
-          .then(() => this.playBufferNow(ctx, buffer, volume, delayMs, exclusive))
-          .catch(() => this.playHtmlFallback(name, volume, delayMs, exclusive));
+          .then(() => this.playBufferNow(ctx, buffer, volume, delayMs, exclusive, epoch))
+          .catch(() => this.playHtmlFallback(name, volume, delayMs, exclusive, epoch));
       } else {
-        this.playBufferNow(ctx, buffer, volume, delayMs, exclusive);
+        this.playBufferNow(ctx, buffer, volume, delayMs, exclusive, epoch);
       }
     };
 
@@ -516,10 +604,11 @@ class SoundEngine {
     }
 
     void this.loadBuffer(name).then((buf) => {
+      if (epoch !== this.sfxEpoch) return;
       if (buf) {
         playWithBuffer(buf);
       } else {
-        this.playHtmlFallback(name, volume, delayMs, exclusive);
+        this.playHtmlFallback(name, volume, delayMs, exclusive, epoch);
       }
     });
   }

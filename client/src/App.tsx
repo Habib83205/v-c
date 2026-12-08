@@ -132,6 +132,7 @@ export function App() {
   }, []);
 
   const handleOpenProfile = useCallback(() => {
+    soundEngine.stopAllSfx();
     soundEngine.playClick();
     if (phase === 'profile') {
       setPhase(returnPhase);
@@ -144,6 +145,7 @@ export function App() {
   const launchFreshSession = useCallback(
     async (profileOverride?: PlayerProfile) => {
       const activeProfile = profileOverride ?? playerProfile;
+      soundEngine.stopAllSfx();
       soundEngine.playClick();
       soundEngine.startBgmIfAllowed();
 
@@ -183,6 +185,7 @@ export function App() {
   );
 
   const handleStartFromWelcome = useCallback(() => {
+    soundEngine.stopAllSfx();
     soundEngine.playClick();
     soundEngine.startBgmIfAllowed();
     if (!playerProfile.onboarded) {
@@ -288,6 +291,7 @@ export function App() {
         },
       ]);
 
+      soundEngine.stopAllSfx();
       soundEngine.playOptionLock();
       if (miracleRight) {
         soundEngine.playCharacterPop();
@@ -308,6 +312,8 @@ export function App() {
 
   const handleNextQuestion = useCallback(async () => {
     if (!session) return;
+    // Immediately cut off any lingering answer/reaction SFX before moving to the next question
+    soundEngine.stopAllSfx();
     soundEngine.playClick();
 
     const nextIdx = currentIndex + 1;
@@ -366,6 +372,7 @@ export function App() {
   }, [session, currentIndex, answers, playerProfile]);
 
   const handleReturnHome = useCallback(() => {
+    soundEngine.stopAllSfx();
     soundEngine.playClick();
     setPhase('welcome');
   }, []);
