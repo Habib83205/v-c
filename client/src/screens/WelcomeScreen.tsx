@@ -420,8 +420,8 @@ export function WelcomeScreen({
                     },
                     {
                       num: '02',
-                      title: 'Agency Game Hub থেকে ৫টা ফানি অফিস গেম বেছে নাও',
-                      desc: 'AI Agency Roast Quiz ছাড়াও আছে 5:15 PM Office Escape, Revision Whack-a-Saheb, Make It Pop! Logo Scaler আর Boss Chat: Seen or Reply—সব গেমেই XP ও Points জমা হবে!',
+                      title: 'Agency Game Hub থেকে ৯টা ইউনিক ফানি অফিস গেম বেছে নাও',
+                      desc: 'AI Agency Roast Quiz ছাড়াও আছে 5:15 PM Office Escape, Revision Whack-a-Saheb, Logo Scaler, Boss Chat, Singara Catcher, Ctrl+S Panic, Pixel-Eye Test আর Final_FINAL.psd Memory—সব গেমেই XP ও Points জমা হবে!',
                     },
                     {
                       num: '03',

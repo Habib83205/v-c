@@ -2,12 +2,12 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://vnc-exe.vercel.app/</loc>
+    <loc>https://vncexe.vercel.app/</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://vnc-exe.vercel.app/assets/og-banner.jpg</image:loc>
+      <image:loc>https://vncexe.vercel.app/assets/og-banner.jpg</image:loc>
       <image:title>V&amp;C.exe — Talent installed. Opportunity pending.</image:title>
       <image:caption>Banglish Creative Agency Satire Quiz featuring বড় সাহেব, মেজো সাহেব, ছোট সাহেব, and কচি সাহেব</image:caption>
     </image:image>

@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Clock,
+  Eye,
   Flame,
+  FolderSearch,
   Gamepad2,
   Hammer,
+  Keyboard,
   Maximize2,
   MessageSquareWarning,
   Play,
@@ -12,6 +16,7 @@ import {
   Sparkles,
   Trophy,
   User,
+  Utensils,
 } from 'lucide-react';
 import type { CharacterDefinition, ExpressionId, PlayerProfile } from '../../../shared/types';
 import { CHARACTERS } from '../data/characters';
@@ -29,8 +34,11 @@ interface GameHubScreenProps {
   onOpenIdCard: () => void;
 }
 
+type GameCategory = 'all' | 'quiz_chat' | 'arcade_reflex' | 'design_puzzle';
+
 interface ArcadeGameMeta {
   id: MiniGameId;
+  category: Exclude<GameCategory, 'all'>;
   title: string;
   banglaTitle: string;
   genreTag: string;
@@ -49,6 +57,7 @@ interface ArcadeGameMeta {
 const ARCADE_GAMES: ArcadeGameMeta[] = [
   {
     id: 'roast_quiz',
+    category: 'quiz_chat',
     title: 'Agency Roast Quiz',
     banglaTitle: 'অফিস পলিটিক্স বনাম তোর লজিক',
     genreTag: 'AI SATIRE QUIZ · 10 ROUNDS · NEWSPAPER',
@@ -66,6 +75,7 @@ const ARCADE_GAMES: ArcadeGameMeta[] = [
   },
   {
     id: 'escape_515',
+    category: 'arcade_reflex',
     title: '5:15 PM Office Escape',
     banglaTitle: 'ব্যাগ গুছিয়ে ৫:১৫-তে পালাও!',
     genreTag: 'STEALTH REFLEX · RED LIGHT / GREEN LIGHT',
@@ -82,6 +92,7 @@ const ARCADE_GAMES: ArcadeGameMeta[] = [
   },
   {
     id: 'revision_whack',
+    category: 'arcade_reflex',
     title: 'Revision Whack-a-Saheb',
     banglaTitle: 'ফাইনাল ফাইলে রিভিশন ঠেকাও!',
     genreTag: '30S ARCADE SMASH · COMBO RUSH',
@@ -98,6 +109,7 @@ const ARCADE_GAMES: ArcadeGameMeta[] = [
   },
   {
     id: 'logo_scaler',
+    category: 'design_puzzle',
     title: 'Make It Pop! Logo Scaler',
     banglaTitle: 'ক্লায়েন্টের মনমতো লোগো বড় করো!',
     genreTag: 'DESIGN SATIRE · 5 MOCKUP ROUNDS',
@@ -114,6 +126,7 @@ const ARCADE_GAMES: ArcadeGameMeta[] = [
   },
   {
     id: 'seen_or_reply',
+    category: 'quiz_chat',
     title: 'Boss Chat: Seen or Reply?',
     banglaTitle: 'রাত ১১টার অফিস গ্রুপ সামলাও!',
     genreTag: 'SWIPE SURVIVAL · WHATSAPP CHAOS',
@@ -128,6 +141,93 @@ const ARCADE_GAMES: ArcadeGameMeta[] = [
     icon: MessageSquareWarning,
     scoreUnit: 'PTS',
   },
+  {
+    id: 'singara_catcher',
+    category: 'arcade_reflex',
+    title: 'Singara & Cha Catcher',
+    banglaTitle: '৪টার ফ্রি নাস্তা ধরো, রিভিশন এড়াও!',
+    genreTag: '30S TRAY CATCHER · 60FPS ARCADE',
+    description:
+      'বিকেল ৪টায় অফিস ছাদ থেকে পড়ছে গরম সিঙ্গাড়া, দুধ-চা আর বিরল কাচ্চি! ট্রে ঘুরিয়ে সব ফ্রি খাবার ধরো—কিন্তু v99 রিভিশন বোমা ও ৭ মিনিটের ভয়েস নোট থেকে বাঁচো!',
+    accentColor: '#EA580C',
+    cardTint: '#FFF7ED',
+    badgeBg: '#F97316',
+    badgeText: '#FFFFFF',
+    host: CHARACTERS[1],
+    hostExpr: 'sipping_tea',
+    icon: Utensils,
+    scoreUnit: 'PTS',
+  },
+  {
+    id: 'ctrl_s_panic',
+    category: 'arcade_reflex',
+    title: 'Ctrl+S Crash Survivor',
+    banglaTitle: 'ফটোশপ ক্র্যাশ হওয়ার আগেই শর্টকাট মারো!',
+    genreTag: 'HOTKEY REFLEX · 16 RAM-PANIC WAVES',
+    description:
+      'র‍্যাম ৯৯% ফুল, লোডশেডিং আসছে—সঠিক সময়ে Ctrl+S, Ctrl+Z, Ctrl+T, Ctrl+G চাপো! কিবোর্ড বা অন-স্ক্রিন কীক্যাপে ঝড়ের গতিতে ফাইল বাঁচাও!',
+    accentColor: '#DC2626',
+    cardTint: '#FEF2F2',
+    badgeBg: '#DC2626',
+    badgeText: '#FFFFFF',
+    host: CHARACTERS[0],
+    hostExpr: 'facepalm',
+    icon: Keyboard,
+    scoreUnit: 'PTS',
+  },
+  {
+    id: 'pixel_eye',
+    category: 'design_puzzle',
+    title: 'Pixel-Eye Alignment Test',
+    banglaTitle: '১ পিক্সেল বাঁকা আর Comic Sans ধরো!',
+    genreTag: 'DESIGNER EYE EXAM · 6 VISUAL PUZZLES',
+    description:
+      'ভিন্ন কালার সোয়াচ, লোগো ডেড-সেন্টার, Comic Sans ইম্পোস্টার, বাঁকা ব্যানার সোজা, Pantone ম্যাচ আর অফ-গ্রিড কার্ড—মেজো সাহেবের ৬টি ভিজ্যুয়াল পরীক্ষায় পাস করো!',
+    accentColor: '#2563EB',
+    cardTint: '#EFF6FF',
+    badgeBg: '#2563EB',
+    badgeText: '#FFFFFF',
+    host: CHARACTERS[2],
+    hostExpr: 'thinking',
+    icon: Eye,
+    scoreUnit: 'PTS',
+  },
+  {
+    id: 'psd_memory',
+    category: 'design_puzzle',
+    title: 'Find Final_FINAL.psd',
+    banglaTitle: '১২টা ফোল্ডারে আসল PSD জোড়া মেলাও!',
+    genreTag: '3D CARD-FLIP MEMORY · 50S PUZZLE',
+    description:
+      'কচি সাহেবের ডেস্কটপে ১২টা কনফিউজিং ফোল্ডার! ৫০ সেকেন্ডে Final_v1.psd, Final_REAL.psd, Dudh_Cha.jpg আর Free_Singara.png-এর সব ৬ জোড়া উল্টে-পাল্টে খুঁজে বের করো!',
+    accentColor: '#7C3AED',
+    cardTint: '#F5F3FF',
+    badgeBg: '#7C3AED',
+    badgeText: '#FFFFFF',
+    host: CHARACTERS[3],
+    hostExpr: 'laughing',
+    icon: FolderSearch,
+    scoreUnit: 'PTS',
+  },
+];
+
+const CATEGORY_TABS: { id: GameCategory; label: string; count: number }[] = [
+  { id: 'all', label: 'All Games', count: ARCADE_GAMES.length },
+  {
+    id: 'arcade_reflex',
+    label: 'Arcade & Reflex',
+    count: ARCADE_GAMES.filter((g) => g.category === 'arcade_reflex').length,
+  },
+  {
+    id: 'design_puzzle',
+    label: 'Design & Puzzle',
+    count: ARCADE_GAMES.filter((g) => g.category === 'design_puzzle').length,
+  },
+  {
+    id: 'quiz_chat',
+    label: 'Quiz & Chat',
+    count: ARCADE_GAMES.filter((g) => g.category === 'quiz_chat').length,
+  },
 ];
 
 export function GameHubScreen({
@@ -137,6 +237,7 @@ export function GameHubScreen({
   onOpenProfile,
   onOpenIdCard,
 }: GameHubScreenProps) {
+  const [activeCategory, setActiveCategory] = useState<GameCategory>('all');
   const displayName = playerProfile.name.trim() || 'ডিজাইনার ভাই';
   const levelInfo = computeLevelInfo(playerProfile.progress.totalXp);
   const equippedFrameLevel =
@@ -146,7 +247,11 @@ export function GameHubScreen({
       : null;
 
   const featuredGame = ARCADE_GAMES[0];
-  const miniGames = ARCADE_GAMES.slice(1);
+  const showFeatured =
+    activeCategory === 'all' || featuredGame.category === activeCategory;
+  const visibleMiniGames = ARCADE_GAMES.slice(1).filter(
+    (g) => activeCategory === 'all' || g.category === activeCategory
+  );
 
   const handleLaunchRandom = () => {
     const pick = ARCADE_GAMES[Math.floor(Math.random() * ARCADE_GAMES.length)];
@@ -182,7 +287,7 @@ export function GameHubScreen({
             <div className="min-w-0">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#B8EA14] text-[#18181B] font-mono text-[10px] font-black uppercase tracking-wider mb-1">
                 <Gamepad2 className="w-3 h-3" />
-                <span>V&amp;C.EXE AGENCY ARCADE · 5 PLAYABLE GAMES</span>
+                <span>V&amp;C.EXE AGENCY ARCADE · {ARCADE_GAMES.length} PLAYABLE GAMES</span>
               </div>
               <h1 className="font-display font-black text-xl sm:text-2xl md:text-3xl leading-tight">
                 স্বাগতম {displayName}! আজকে কোন অফিস গেম খেলবি?
@@ -234,7 +339,47 @@ export function GameHubScreen({
         </div>
       </motion.section>
 
+      {/* CATEGORY FILTER TABS */}
+      <nav
+        aria-label="Game categories"
+        className="flex flex-wrap items-center justify-between gap-2.5"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {CATEGORY_TABS.map((tab) => {
+            const active = activeCategory === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setActiveCategory(tab.id);
+                }}
+                className={`px-3.5 py-1.5 rounded-xl border-2 border-[#18181B] font-display font-extrabold text-xs sm:text-sm transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#18181B] text-[#FFC93C] shadow-[3px_3px_0px_#FF5A36]'
+                    : 'bg-white text-[#18181B] hover:bg-[#FFFBF2] shadow-[2px_2px_0px_#18181B]'
+                }`}
+              >
+                {tab.label}{' '}
+                <span
+                  className={`ml-1 font-mono text-[11px] ${
+                    active ? 'text-[#B8EA14]' : 'text-[#71717A]'
+                  }`}
+                >
+                  ({tab.count})
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="font-mono text-[11px] font-bold text-[#71717A]">
+          Earn XP &amp; PTS in all {ARCADE_GAMES.length} unique games!
+        </span>
+      </nav>
+
       {/* FEATURED FLAGSHIP GAME: AGENCY ROAST QUIZ */}
+      {showFeatured && (
       <motion.section
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -316,20 +461,21 @@ export function GameHubScreen({
           </div>
         </div>
       </motion.section>
+      )}
 
-      {/* 4 OFFICE MINI-GAMES ARCADE GRID */}
+      {/* OFFICE MINI-GAMES ARCADE GRID */}
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <h2 className="font-display font-black text-lg sm:text-xl text-[#18181B]">
-            Office Survival Mini-Games (4 Games)
+            Office Survival Mini-Games ({visibleMiniGames.length} Games)
           </h2>
           <span className="font-mono text-xs font-bold text-[#71717A]">
-            Earn XP &amp; PTS in every game!
+            Click any card to play!
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {miniGames.map((game, idx) => {
+          {visibleMiniGames.map((game, idx) => {
             const Icon = game.icon;
             const stat = miniGameStats[game.id];
             return (

@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://vnc-exe.vercel.app/sitemap.xml
+Sitemap: https://vncexe.vercel.app/sitemap.xml

@@ -23,6 +23,10 @@ import { Escape515Game } from './screens/games/Escape515Game';
 import { RevisionWhackGame } from './screens/games/RevisionWhackGame';
 import { LogoScalerGame } from './screens/games/LogoScalerGame';
 import { SeenOrReplyGame } from './screens/games/SeenOrReplyGame';
+import { SingaraCatcherGame } from './screens/games/SingaraCatcherGame';
+import { CtrlSPanicGame } from './screens/games/CtrlSPanicGame';
+import { PixelEyeGame } from './screens/games/PixelEyeGame';
+import { PsdMemoryGame } from './screens/games/PsdMemoryGame';
 import {
   CHARACTERS,
   pickRandomCharacter,
@@ -64,7 +68,11 @@ type GamePhase =
   | 'game_escape'
   | 'game_whack'
   | 'game_scaler'
-  | 'game_chat';
+  | 'game_chat'
+  | 'game_catcher'
+  | 'game_ctrls'
+  | 'game_pixeleye'
+  | 'game_memory';
 
 export function App() {
   const [phase, setPhase] = useState<GamePhase>('welcome');
@@ -117,7 +125,7 @@ export function App() {
       welcome: 'V&C.exe — Talent installed. Opportunity pending. | Banglish Agency Satire Arcade',
       onboarding: 'Agency Onboarding | V&C.exe',
       id_card: 'Official Agency ID Card | V&C.exe',
-      hub: 'Agency Game Hub (5 Games) | V&C.exe',
+      hub: 'Agency Game Hub (9 Games) | V&C.exe',
       profile: 'Studio Profile & 100 Milestone Frames | V&C.exe',
       loading: 'Preparing Fresh Questions... | V&C.exe',
       question: session
@@ -129,6 +137,10 @@ export function App() {
       game_whack: 'Revision Whack-a-Saheb | V&C.exe',
       game_scaler: 'Make It Pop! Logo Scaler | V&C.exe',
       game_chat: 'Boss Chat: Seen or Reply? | V&C.exe',
+      game_catcher: 'Singara & Cha Catcher | V&C.exe',
+      game_ctrls: 'Ctrl+S Crash Survivor | V&C.exe',
+      game_pixeleye: 'Pixel-Eye Alignment Test | V&C.exe',
+      game_memory: 'Find Final_FINAL.psd | V&C.exe',
     };
     document.title = titleByPhase[phase];
   }, [phase, currentIndex, session, activeCharacter]);
@@ -242,6 +254,10 @@ export function App() {
       else if (gameId === 'revision_whack') setPhase('game_whack');
       else if (gameId === 'logo_scaler') setPhase('game_scaler');
       else if (gameId === 'seen_or_reply') setPhase('game_chat');
+      else if (gameId === 'singara_catcher') setPhase('game_catcher');
+      else if (gameId === 'ctrl_s_panic') setPhase('game_ctrls');
+      else if (gameId === 'pixel_eye') setPhase('game_pixeleye');
+      else if (gameId === 'psd_memory') setPhase('game_memory');
     },
     [launchFreshSession]
   );
@@ -737,6 +753,82 @@ export function App() {
               onComplete={(score, xp, pts) =>
                 handleCompleteMiniGame('seen_or_reply', score, xp, pts)
               }
+              onBackToHub={handleOpenHub}
+              onOpenProfile={handleOpenProfile}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'game_catcher' && (
+          <motion.div
+            key="game_catcher"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <SingaraCatcherGame
+              bestScore={miniGameStats.singara_catcher?.bestScore ?? 0}
+              onComplete={(score, xp, pts) =>
+                handleCompleteMiniGame('singara_catcher', score, xp, pts)
+              }
+              onBackToHub={handleOpenHub}
+              onOpenProfile={handleOpenProfile}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'game_ctrls' && (
+          <motion.div
+            key="game_ctrls"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <CtrlSPanicGame
+              bestScore={miniGameStats.ctrl_s_panic?.bestScore ?? 0}
+              onComplete={(score, xp, pts) =>
+                handleCompleteMiniGame('ctrl_s_panic', score, xp, pts)
+              }
+              onBackToHub={handleOpenHub}
+              onOpenProfile={handleOpenProfile}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'game_pixeleye' && (
+          <motion.div
+            key="game_pixeleye"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <PixelEyeGame
+              bestScore={miniGameStats.pixel_eye?.bestScore ?? 0}
+              onComplete={(score, xp, pts) => handleCompleteMiniGame('pixel_eye', score, xp, pts)}
+              onBackToHub={handleOpenHub}
+              onOpenProfile={handleOpenProfile}
+            />
+          </motion.div>
+        )}
+
+        {phase === 'game_memory' && (
+          <motion.div
+            key="game_memory"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col"
+          >
+            <PsdMemoryGame
+              bestScore={miniGameStats.psd_memory?.bestScore ?? 0}
+              onComplete={(score, xp, pts) => handleCompleteMiniGame('psd_memory', score, xp, pts)}
               onBackToHub={handleOpenHub}
               onOpenProfile={handleOpenProfile}
             />

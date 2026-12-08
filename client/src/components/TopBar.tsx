@@ -21,7 +21,11 @@ interface TopBarProps {
     | 'game_escape'
     | 'game_whack'
     | 'game_scaler'
-    | 'game_chat';
+    | 'game_chat'
+    | 'game_catcher'
+    | 'game_ctrls'
+    | 'game_pixeleye'
+    | 'game_memory';
   currentQuestionNumber?: number;
   totalQuestions?: number;
   soundEnabled: boolean;

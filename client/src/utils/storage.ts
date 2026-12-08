@@ -13,7 +13,11 @@ export type MiniGameId =
   | 'escape_515'
   | 'revision_whack'
   | 'logo_scaler'
-  | 'seen_or_reply';
+  | 'seen_or_reply'
+  | 'singara_catcher'
+  | 'ctrl_s_panic'
+  | 'pixel_eye'
+  | 'psd_memory';
 
 export interface MiniGameStatEntry {
   plays: number;
