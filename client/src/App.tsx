@@ -19,14 +19,19 @@ import { LoadingScreen } from './screens/LoadingScreen';
 import { QuestionScreen } from './screens/QuestionScreen';
 import { ReactionScreen } from './screens/ReactionScreen';
 import { ResultScreen } from './screens/ResultScreen';
-import { Escape515Game } from './screens/games/Escape515Game';
-import { RevisionWhackGame } from './screens/games/RevisionWhackGame';
-import { LogoScalerGame } from './screens/games/LogoScalerGame';
-import { SeenOrReplyGame } from './screens/games/SeenOrReplyGame';
-import { SingaraCatcherGame } from './screens/games/SingaraCatcherGame';
-import { CtrlSPanicGame } from './screens/games/CtrlSPanicGame';
-import { PixelEyeGame } from './screens/games/PixelEyeGame';
-import { PsdMemoryGame } from './screens/games/PsdMemoryGame';
+import { ChaFlingGame } from './screens/games/ChaFlingGame';
+import { ChairDriftGame } from './screens/games/ChairDriftGame';
+import { BossRadarGame } from './screens/games/BossRadarGame';
+import { FlappyFileGame } from './screens/games/FlappyFileGame';
+import { SingaraTowerGame } from './screens/games/SingaraTowerGame';
+import { PopupBhootGame } from './screens/games/PopupBhootGame';
+import { CableShapGame } from './screens/games/CableShapGame';
+import { RevisionSmashGame } from './screens/games/RevisionSmashGame';
+import { GhumBalanceGame } from './screens/games/GhumBalanceGame';
+import { BonusClawGame } from './screens/games/BonusClawGame';
+import { KeyboardDholGame } from './screens/games/KeyboardDholGame';
+import { JaduPenToolGame } from './screens/games/JaduPenToolGame';
+import type { MiniGameProps } from './screens/games/types';
 import {
   CHARACTERS,
   pickRandomCharacter,
@@ -55,6 +60,26 @@ import {
 } from './utils/storage';
 import { soundEngine } from './utils/sound';
 
+type PlayableMiniGameId = Exclude<MiniGameId, 'roast_quiz'>;
+
+const MINI_GAME_REGISTRY: Record<
+  PlayableMiniGameId,
+  { title: string; Component: React.ComponentType<MiniGameProps> }
+> = {
+  cha_fling: { title: 'Cha-Fling: টং থেকে টেবিলে!', Component: ChaFlingGame },
+  chair_drift: { title: 'Chair-Drift: অফিসে চাকা-রেস!', Component: ChairDriftGame },
+  boss_radar: { title: 'Boro Saheb-er Chosma: লুকাচুরি!', Component: BossRadarGame },
+  flappy_file: { title: 'Flappy-File: ডেডলাইন উড়াল!', Component: FlappyFileGame },
+  singara_tower: { title: 'Singara-Tower: ফ্রি নাস্তার পাহাড়!', Component: SingaraTowerGame },
+  popup_bhoot: { title: 'Pop-Up Bhoot: ভুয়া অ্যাড শুটার!', Component: PopupBhootGame },
+  cable_shap: { title: 'Cable-Shap: ল্যান-তারের সাপ!', Component: CableShapGame },
+  revision_smash: { title: 'Revision-Smash: ক্লায়েন্টের দেয়াল ভাঙো!', Component: RevisionSmashGame },
+  ghum_balance: { title: 'Ghum-Balance: মিটিংয়ে ঘুম সামলাও!', Component: GhumBalanceGame },
+  bonus_claw: { title: 'Bonus-Claw: বোনাস ধরার মেশিন!', Component: BonusClawGame },
+  keyboard_dhol: { title: 'Keyboard-Dhol: বসের সামনে টাইপিং নাটক!', Component: KeyboardDholGame },
+  jadu_pentool: { title: 'Jadu-PenTool: এক টানে লোগো আঁকো!', Component: JaduPenToolGame },
+};
+
 type GamePhase =
   | 'welcome'
   | 'onboarding'
@@ -65,17 +90,11 @@ type GamePhase =
   | 'question'
   | 'reaction'
   | 'result'
-  | 'game_escape'
-  | 'game_whack'
-  | 'game_scaler'
-  | 'game_chat'
-  | 'game_catcher'
-  | 'game_ctrls'
-  | 'game_pixeleye'
-  | 'game_memory';
+  | 'minigame';
 
 export function App() {
   const [phase, setPhase] = useState<GamePhase>('welcome');
+  const [activeMiniGame, setActiveMiniGame] = useState<PlayableMiniGameId>('cha_fling');
   const [returnPhase, setReturnPhase] = useState<GamePhase>('welcome');
   const [idCardReturnTo, setIdCardReturnTo] = useState<'hub' | 'profile'>('hub');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => soundEngine.isEnabled());
@@ -125,7 +144,7 @@ export function App() {
       welcome: 'V&C.exe — Talent installed. Opportunity pending. | Banglish Agency Satire Arcade',
       onboarding: 'Agency Onboarding | V&C.exe',
       id_card: 'Official Agency ID Card | V&C.exe',
-      hub: 'Agency Game Hub (9 Games) | V&C.exe',
+      hub: 'Agency Arcade (12 New Games + Quiz) | V&C.exe',
       profile: 'Studio Profile & 100 Milestone Frames | V&C.exe',
       loading: 'Preparing Fresh Questions... | V&C.exe',
       question: session
@@ -133,17 +152,10 @@ export function App() {
         : 'Agency Quiz | V&C.exe',
       reaction: `${activeCharacter.satireName} Reacts | V&C.exe`,
       result: 'Front-Page Roast Edition | V&C.exe',
-      game_escape: '5:15 PM Office Escape | V&C.exe',
-      game_whack: 'Revision Whack-a-Saheb | V&C.exe',
-      game_scaler: 'Make It Pop! Logo Scaler | V&C.exe',
-      game_chat: 'Boss Chat: Seen or Reply? | V&C.exe',
-      game_catcher: 'Singara & Cha Catcher | V&C.exe',
-      game_ctrls: 'Ctrl+S Crash Survivor | V&C.exe',
-      game_pixeleye: 'Pixel-Eye Alignment Test | V&C.exe',
-      game_memory: 'Find Final_FINAL.psd | V&C.exe',
+      minigame: `${MINI_GAME_REGISTRY[activeMiniGame].title} | V&C.exe`,
     };
     document.title = titleByPhase[phase];
-  }, [phase, currentIndex, session, activeCharacter]);
+  }, [phase, activeMiniGame, currentIndex, session, activeCharacter]);
 
   const handleToggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
@@ -250,14 +262,8 @@ export function App() {
         return;
       }
       soundEngine.playTransition();
-      if (gameId === 'escape_515') setPhase('game_escape');
-      else if (gameId === 'revision_whack') setPhase('game_whack');
-      else if (gameId === 'logo_scaler') setPhase('game_scaler');
-      else if (gameId === 'seen_or_reply') setPhase('game_chat');
-      else if (gameId === 'singara_catcher') setPhase('game_catcher');
-      else if (gameId === 'ctrl_s_panic') setPhase('game_ctrls');
-      else if (gameId === 'pixel_eye') setPhase('game_pixeleye');
-      else if (gameId === 'psd_memory') setPhase('game_memory');
+      setActiveMiniGame(gameId);
+      setPhase('minigame');
     },
     [launchFreshSession]
   );
@@ -682,158 +688,28 @@ export function App() {
           </motion.div>
         )}
 
-        {phase === 'game_escape' && (
-          <motion.div
-            key="game_escape"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1 flex flex-col"
-          >
-            <Escape515Game
-              playerProfile={playerProfile}
-              bestScore={miniGameStats.escape_515?.bestScore ?? 0}
-              onComplete={(score, xp, pts) => handleCompleteMiniGame('escape_515', score, xp, pts)}
-              onBackToHub={handleOpenHub}
-              onOpenProfile={handleOpenProfile}
-            />
-          </motion.div>
-        )}
-
-        {phase === 'game_whack' && (
-          <motion.div
-            key="game_whack"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1 flex flex-col"
-          >
-            <RevisionWhackGame
-              bestScore={miniGameStats.revision_whack?.bestScore ?? 0}
-              onComplete={(score, xp, pts) =>
-                handleCompleteMiniGame('revision_whack', score, xp, pts)
-              }
-              onBackToHub={handleOpenHub}
-              onOpenProfile={handleOpenProfile}
-            />
-          </motion.div>
-        )}
-
-        {phase === 'game_scaler' && (
-          <motion.div
-            key="game_scaler"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1 flex flex-col"
-          >
-            <LogoScalerGame
-              bestScore={miniGameStats.logo_scaler?.bestScore ?? 0}
-              onComplete={(score, xp, pts) => handleCompleteMiniGame('logo_scaler', score, xp, pts)}
-              onBackToHub={handleOpenHub}
-              onOpenProfile={handleOpenProfile}
-            />
-          </motion.div>
-        )}
-
-        {phase === 'game_chat' && (
-          <motion.div
-            key="game_chat"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1 flex flex-col"
-          >
-            <SeenOrReplyGame
-              bestScore={miniGameStats.seen_or_reply?.bestScore ?? 0}
-              onComplete={(score, xp, pts) =>
-                handleCompleteMiniGame('seen_or_reply', score, xp, pts)
-              }
-              onBackToHub={handleOpenHub}
-              onOpenProfile={handleOpenProfile}
-            />
-          </motion.div>
-        )}
-
-        {phase === 'game_catcher' && (
-          <motion.div
-            key="game_catcher"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1 flex flex-col"
-          >
-            <SingaraCatcherGame
-              bestScore={miniGameStats.singara_catcher?.bestScore ?? 0}
-              onComplete={(score, xp, pts) =>
-                handleCompleteMiniGame('singara_catcher', score, xp, pts)
-              }
-              onBackToHub={handleOpenHub}
-              onOpenProfile={handleOpenProfile}
-            />
-          </motion.div>
-        )}
-
-        {phase === 'game_ctrls' && (
-          <motion.div
-            key="game_ctrls"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1 flex flex-col"
-          >
-            <CtrlSPanicGame
-              bestScore={miniGameStats.ctrl_s_panic?.bestScore ?? 0}
-              onComplete={(score, xp, pts) =>
-                handleCompleteMiniGame('ctrl_s_panic', score, xp, pts)
-              }
-              onBackToHub={handleOpenHub}
-              onOpenProfile={handleOpenProfile}
-            />
-          </motion.div>
-        )}
-
-        {phase === 'game_pixeleye' && (
-          <motion.div
-            key="game_pixeleye"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1 flex flex-col"
-          >
-            <PixelEyeGame
-              bestScore={miniGameStats.pixel_eye?.bestScore ?? 0}
-              onComplete={(score, xp, pts) => handleCompleteMiniGame('pixel_eye', score, xp, pts)}
-              onBackToHub={handleOpenHub}
-              onOpenProfile={handleOpenProfile}
-            />
-          </motion.div>
-        )}
-
-        {phase === 'game_memory' && (
-          <motion.div
-            key="game_memory"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1 flex flex-col"
-          >
-            <PsdMemoryGame
-              bestScore={miniGameStats.psd_memory?.bestScore ?? 0}
-              onComplete={(score, xp, pts) => handleCompleteMiniGame('psd_memory', score, xp, pts)}
-              onBackToHub={handleOpenHub}
-              onOpenProfile={handleOpenProfile}
-            />
-          </motion.div>
-        )}
+        {phase === 'minigame' && (() => {
+          const ActiveGameComponent = MINI_GAME_REGISTRY[activeMiniGame].Component;
+          return (
+            <motion.div
+              key={`minigame-${activeMiniGame}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="flex-1 flex flex-col"
+            >
+              <ActiveGameComponent
+                bestScore={miniGameStats[activeMiniGame]?.bestScore ?? 0}
+                onComplete={(score, xp, pts) =>
+                  handleCompleteMiniGame(activeMiniGame, score, xp, pts)
+                }
+                onBackToHub={handleOpenHub}
+                onOpenProfile={handleOpenProfile}
+              />
+            </motion.div>
+          );
+        })()}
       </AnimatePresence>
     </div>
   );

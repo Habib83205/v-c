@@ -10,14 +10,18 @@ const MAX_LOCAL_HISTORY = 80;
 
 export type MiniGameId =
   | 'roast_quiz'
-  | 'escape_515'
-  | 'revision_whack'
-  | 'logo_scaler'
-  | 'seen_or_reply'
-  | 'singara_catcher'
-  | 'ctrl_s_panic'
-  | 'pixel_eye'
-  | 'psd_memory';
+  | 'cha_fling'
+  | 'chair_drift'
+  | 'boss_radar'
+  | 'flappy_file'
+  | 'singara_tower'
+  | 'popup_bhoot'
+  | 'cable_shap'
+  | 'revision_smash'
+  | 'ghum_balance'
+  | 'bonus_claw'
+  | 'keyboard_dhol'
+  | 'jadu_pentool';
 
 export interface MiniGameStatEntry {
   plays: number;
