@@ -19,27 +19,6 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function drawStarburst(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  spikes: number,
-  outerR: number,
-  innerR: number,
-  rotation = 0
-) {
-  ctx.beginPath();
-  for (let i = 0; i < spikes * 2; i++) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const angle = rotation + (i * Math.PI) / spikes;
-    const x = cx + Math.cos(angle) * r;
-    const y = cy + Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-}
-
 export function getAgencyEmployeeCode(name: string): string {
   const seed = name.trim() || 'DESIGNER';
   let hash = 2166136261;
@@ -47,7 +26,7 @@ export function getAgencyEmployeeCode(name: string): string {
     hash ^= seed.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  const num = Math.abs(hash) % 9000 + 1000;
+  const num = (Math.abs(hash) % 9000) + 1000;
   return `VNC-${num}`;
 }
 
@@ -57,7 +36,7 @@ export function getBarcodeBars(seedStr: string): number[] {
   for (let i = 0; i < seedStr.length; i++) {
     h = (h * 31 + seedStr.charCodeAt(i)) >>> 0;
   }
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 42; i++) {
     h = (h * 1664525 + 1013904223) >>> 0;
     const w = ((h >>> 24) % 3) + 1;
     bars.push(w);
@@ -65,46 +44,124 @@ export function getBarcodeBars(seedStr: string): number[] {
   return bars;
 }
 
+/**
+ * Generates a realistic deterministic 15x15 QR-style finder matrix for the ID card back.
+ */
+export function getQrMatrix(seedStr: string): boolean[][] {
+  const N = 15;
+  const grid: boolean[][] = Array.from({ length: N }, () => Array<boolean>(N).fill(false));
+
+  const placeFinder = (r0: number, c0: number) => {
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        const edge = r === 0 || r === 4 || c === 0 || c === 4;
+        const center = r === 2 && c === 2;
+        grid[r0 + r][c0 + c] = edge || center;
+      }
+    }
+  };
+
+  placeFinder(0, 0);
+  placeFinder(0, N - 5);
+  placeFinder(N - 5, 0);
+
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const inTL = r < 6 && c < 6;
+      const inTR = r < 6 && c >= N - 6;
+      const inBL = r >= N - 6 && c < 6;
+      if (inTL || inTR || inBL) continue;
+      h = (h * 1664525 + 1013904223) >>> 0;
+      grid[r][c] = ((h >>> 27) & 1) === 1;
+    }
+  }
+  return grid;
+}
+
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number,
+  maxLines: number
+): number {
+  const words = text.split(/\s+/).filter(Boolean);
+  let line = '';
+  let cy = y;
+  let count = 0;
+  for (let i = 0; i < words.length; i++) {
+    const test = line ? `${line} ${words[i]}` : words[i];
+    if (ctx.measureText(test).width > maxWidth && line) {
+      count++;
+      if (count >= maxLines) {
+        ctx.fillText(`${line}…`, x, cy, maxWidth);
+        return cy + lineHeight;
+      }
+      ctx.fillText(line, x, cy, maxWidth);
+      cy += lineHeight;
+      line = words[i];
+    } else {
+      line = test;
+    }
+  }
+  if (line) {
+    ctx.fillText(line, x, cy, maxWidth);
+    cy += lineHeight;
+  }
+  return cy;
+}
+
 function drawAgencySeal(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number) {
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(-0.24);
+  ctx.rotate(-0.22);
   ctx.globalAlpha = 0.92;
 
   const ink = '#E11D48';
 
-  // Soft translucent white backing glow so stamp stays ultra-legible
   ctx.beginPath();
   ctx.arc(0, 0, radius + 3, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(246, 244, 232, 0.72)';
+  ctx.fillStyle = 'rgba(255, 251, 242, 0.84)';
   ctx.fill();
 
-  // Outer solid & inner dashed rubber-stamp rings
   ctx.strokeStyle = ink;
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 4.5;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.lineWidth = 2;
-  ctx.setLineDash([6, 4]);
+  ctx.lineWidth = 1.8;
+  ctx.setLineDash([5, 3]);
   ctx.beginPath();
-  ctx.arc(0, 0, radius - 9, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius - 8, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(0, 0, radius - 30, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius - 26, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Top & bottom stamp arc labels
   ctx.fillStyle = ink;
-  ctx.font = '800 13px "JetBrains Mono", monospace';
+  ctx.font = '800 11px "JetBrains Mono", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  const drawCurvedText = (text: string, r: number, startAngle: number, step: number, flip = false) => {
+  const drawCurvedText = (
+    text: string,
+    r: number,
+    startAngle: number,
+    step: number,
+    flip = false
+  ) => {
     for (let i = 0; i < text.length; i++) {
       const angle = startAngle + i * step;
       ctx.save();
@@ -121,338 +178,180 @@ function drawAgencySeal(ctx: CanvasRenderingContext2D, cx: number, cy: number, r
   };
 
   const topStr = '★ V&C.EXE AGENCY ★';
-  drawCurvedText(topStr, radius - 19, -((topStr.length - 1) * 0.145) / 2, 0.145, false);
+  drawCurvedText(topStr, radius - 16, -((topStr.length - 1) * 0.145) / 2, 0.145, false);
 
   const botStr = 'APPROVED · 5:15 PM';
-  drawCurvedText(botStr, radius - 19, ((botStr.length - 1) * 0.14) / 2, -0.14, true);
+  drawCurvedText(botStr, radius - 16, ((botStr.length - 1) * 0.14) / 2, -0.14, true);
 
-  // Center stamped banner bar
-  drawRoundedRect(ctx, -radius + 6, -18, (radius - 6) * 2, 36, 6);
+  drawRoundedRect(ctx, -radius + 5, -16, (radius - 5) * 2, 32, 5);
   ctx.fillStyle = ink;
   ctx.fill();
 
   ctx.fillStyle = '#FFFBF2';
-  ctx.font = '900 18px "Space Grotesk", "Poppins", sans-serif';
+  ctx.font = '900 15px "Space Grotesk", "Poppins", sans-serif';
   ctx.fillText('VERIFIED', 0, 1);
 
   ctx.restore();
 }
 
-/**
- * Renders a crisp 1080x1350 (4:5 poster) PNG of the hanging V&C.exe Graphic Designer ID Card.
- */
-export async function renderIdCardCanvas(profile: PlayerProfile): Promise<HTMLCanvasElement> {
-  if (typeof document !== 'undefined' && document.fonts?.ready) {
-    await document.fonts.ready;
-  }
-  const width = 1080;
-  const height = 1350;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas context unavailable');
+function drawCardBase(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: string
+) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 24;
+  ctx.fillStyle = fill;
+  drawRoundedRect(ctx, x, y, w, h, 32);
+  ctx.fill();
+  ctx.restore();
 
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 2;
+  drawRoundedRect(ctx, x, y, w, h, 32);
+  ctx.stroke();
+}
+
+function drawPunchSlot(ctx: CanvasRenderingContext2D, cardX: number, cardY: number, cardW: number) {
+  const slotW = 104;
+  const slotH = 22;
+  const sx = cardX + (cardW - slotW) / 2;
+  const sy = cardY + 22;
+  ctx.fillStyle = '#140E24';
+  drawRoundedRect(ctx, sx, sy, slotW, slotH, 11);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+async function drawFrontCard(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  profile: PlayerProfile,
+  empCode: string,
+  level: number
+) {
   const displayName = profile.name.trim() || 'Unnamed Designer';
-  const levelInfo = computeLevelInfo(profile.progress.totalXp);
-  const empCode = getAgencyEmployeeCode(displayName);
+  drawCardBase(ctx, x, y, w, h, '#FFFDF7');
 
-  // 1. Vibrant Electric Royal Purple Background
-  const bgGrad = ctx.createLinearGradient(0, 0, width, height);
-  bgGrad.addColorStop(0, '#7230E6');
-  bgGrad.addColorStop(0.55, '#6624D9');
-  bgGrad.addColorStop(1, '#581CC4');
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, width, height);
+  // Clip card interior cleanly
+  ctx.save();
+  drawRoundedRect(ctx, x, y, w, h, 32);
+  ctx.clip();
 
-  // Subtle corner dot grids (exact reference vibe)
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-  for (let r = 0; r < 5; r++) {
-    for (let c = 0; c < 6; c++) {
+  // Top dark obsidian corporate header band
+  const hdrH = 148;
+  const hdrGrad = ctx.createLinearGradient(x, y, x + w, y + hdrH);
+  hdrGrad.addColorStop(0, '#120D22');
+  hdrGrad.addColorStop(1, '#26184C');
+  ctx.fillStyle = hdrGrad;
+  ctx.fillRect(x, y, w, hdrH);
+
+  // Electric acid-lime + coral dual accent strip under header
+  ctx.fillStyle = '#B8EA14';
+  ctx.fillRect(x, y + hdrH, w * 0.68, 8);
+  ctx.fillStyle = '#FF5A36';
+  ctx.fillRect(x + w * 0.68, y + hdrH, w * 0.32, 8);
+
+  // Subtle decorative studio dot grid inside header
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 12; c++) {
       ctx.beginPath();
-      ctx.arc(54 + c * 22, 68 + r * 22, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(width - 170 + c * 22, height - 160 + r * 22, 3.2, 0, Math.PI * 2);
+      ctx.arc(x + 28 + c * 42, y + 66 + r * 20, 2, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // 2. Oversized Background Typography: Ps / Photoshop / Ai / Illustrator
-  ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-  ctx.font = '800 260px "Space Grotesk", "Poppins", sans-serif';
-  ctx.translate(width - 140, 260);
-  ctx.rotate(0.12);
-  ctx.textAlign = 'center';
-  ctx.fillText('Ps', 0, 0);
-  ctx.restore();
-
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.lineWidth = 2.5;
-  ctx.font = '700 162px "Space Grotesk", "Poppins", sans-serif';
-  ctx.translate(width / 2 - 40, 355);
-  ctx.rotate(0.08);
-  ctx.textAlign = 'center';
-  ctx.strokeText('Photoshop', 0, 0);
-  ctx.restore();
-
-  ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-  ctx.font = '800 250px "Space Grotesk", "Poppins", sans-serif';
-  ctx.translate(155, height - 110);
-  ctx.rotate(-0.14);
-  ctx.textAlign = 'center';
-  ctx.fillText('Ai', 0, 0);
-  ctx.restore();
-
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.lineWidth = 2.2;
-  ctx.font = '600 96px "Space Grotesk", "Poppins", sans-serif';
-  ctx.translate(515, height - 108);
-  ctx.rotate(-0.12);
-  ctx.textAlign = 'center';
-  ctx.strokeText('Illustrator', 0, 0);
-  ctx.restore();
-
-  // 3. Flowing Acid-Lime Squiggle Ribbon + Big Starburst behind left edge of card
-  ctx.save();
-  ctx.strokeStyle = '#B8EA14';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(-20, 960);
-  ctx.bezierCurveTo(90, 900, 120, 1020, 240, 945);
-  ctx.bezierCurveTo(360, 870, 740, 910, 880, 940);
-  ctx.bezierCurveTo(960, 960, 1030, 900, 1110, 825);
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.save();
-  ctx.fillStyle = '#B8EA14';
-  drawStarburst(ctx, 290, 625, 10, 240, 95, -0.2);
-  ctx.fill();
-  ctx.restore();
-
-  // 4. Hanging Acid-Lime Lanyard Strap + Chrome Swivel Clasp
-  const lanyardW = 132;
-  const lanyardX = (width - lanyardW) / 2;
-  const strapGrad = ctx.createLinearGradient(lanyardX, 0, lanyardX + lanyardW, 0);
-  strapGrad.addColorStop(0, '#9AD60A');
-  strapGrad.addColorStop(0.5, '#BAEE18');
-  strapGrad.addColorStop(1, '#92CC08');
-  ctx.fillStyle = strapGrad;
-  ctx.fillRect(lanyardX, 0, lanyardW, 175);
-
-  // Subtle woven strap lines
-  ctx.strokeStyle = 'rgba(24, 24, 27, 0.08)';
-  ctx.lineWidth = 1.5;
-  for (let y = 12; y < 170; y += 8) {
+  // Brand mark & agency title in header
+  const dotY = y + 84;
+  [
+    [x + 40, '#FF5A36'],
+    [x + 56, '#FFC93C'],
+    [x + 72, '#2EC4B6'],
+  ].forEach(([dx, color]) => {
     ctx.beginPath();
-    ctx.moveTo(lanyardX, y);
-    ctx.lineTo(lanyardX + lanyardW, y);
-    ctx.stroke();
-  }
+    ctx.arc(dx as number, dotY, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = color as string;
+    ctx.fill();
+  });
 
-  // Tiny black starburst on strap + silver rivet
-  ctx.fillStyle = '#18181B';
-  drawStarburst(ctx, width / 2, 56, 12, 24, 11, 0);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.arc(width / 2, 124, 11, 0, Math.PI * 2);
-  ctx.fillStyle = '#18181B';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(width / 2 - 2, 122, 7.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#E4E4E7';
-  ctx.fill();
-
-  // Metallic triangular wire D-ring
-  ctx.save();
-  ctx.strokeStyle = '#18181B';
-  ctx.lineWidth = 20;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(width / 2 - 74, 168);
-  ctx.lineTo(width / 2 + 74, 168);
-  ctx.lineTo(width / 2, 260);
-  ctx.closePath();
-  ctx.stroke();
-
-  ctx.strokeStyle = '#E5E7EB';
-  ctx.lineWidth = 12;
-  ctx.stroke();
-  ctx.restore();
-
-  // Metallic swivel barrel + hook body
-  ctx.fillStyle = '#D4D4D8';
-  ctx.strokeStyle = '#18181B';
-  ctx.lineWidth = 4;
-  drawRoundedRect(ctx, width / 2 - 22, 244, 44, 34, 10);
-  ctx.fill();
-  ctx.stroke();
-
-  // 5. Cream Off-White PVC ID Card Surface
-  const cardW = 492;
-  const cardH = 760;
-  const cardX = (width - cardW) / 2;
-  const cardY = 415;
-
-  // Soft realistic cast shadow behind ID card
-  ctx.save();
-  ctx.shadowColor = 'rgba(20, 8, 52, 0.45)';
-  ctx.shadowBlur = 46;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 26;
-  ctx.fillStyle = '#F5F3E7';
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 34);
-  ctx.fill();
-  ctx.restore();
-
-  // Crisp subtle card rim
-  ctx.strokeStyle = 'rgba(24, 24, 27, 0.14)';
-  ctx.lineWidth = 2;
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 34);
-  ctx.stroke();
-
-  // Card top punch slot
-  ctx.fillStyle = '#6624D9';
-  drawRoundedRect(ctx, width / 2 - 58, cardY + 34, 116, 26, 13);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(24,24,27,0.22)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  // Silver lobster clasp hooked neatly through the punch slot
-  ctx.save();
-  ctx.fillStyle = '#E4E4E7';
-  ctx.strokeStyle = '#18181B';
-  ctx.lineWidth = 4.5;
-  ctx.beginPath();
-  ctx.moveTo(width / 2 - 22, 278);
-  ctx.lineTo(width / 2 + 22, 278);
-  ctx.lineTo(width / 2 + 34, 386);
-  ctx.quadraticCurveTo(width / 2 + 38, 466, width / 2, 466);
-  ctx.quadraticCurveTo(width / 2 - 36, 466, width / 2 - 30, 392);
-  ctx.lineTo(width / 2 - 14, 392);
-  ctx.quadraticCurveTo(width / 2 - 18, 444, width / 2, 444);
-  ctx.quadraticCurveTo(width / 2 + 18, 444, width / 2 + 16, 386);
-  ctx.lineTo(width / 2 - 22, 386);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  // 6. Stacked Editorial Header ("official / graphic / designer.")
   ctx.textAlign = 'left';
-  const hdrX = cardX + 62;
-  ctx.fillStyle = '#18181B';
-  ctx.font = '600 32px "Space Grotesk", "Poppins", sans-serif';
-  ctx.fillText('official', hdrX, cardY + 116);
-
-  ctx.font = '900 76px "Space Grotesk", "Poppins", sans-serif';
-  ctx.fillText('graphic', hdrX - 2, cardY + 178);
-
-  ctx.font = '500 62px "Space Grotesk", "Poppins", sans-serif';
-  ctx.fillText('designer', hdrX - 2, cardY + 234);
-  const designerWidth = ctx.measureText('designer').width;
-  ctx.beginPath();
-  ctx.arc(hdrX + designerWidth + 12, cardY + 226, 8, 0, Math.PI * 2);
-  ctx.fillStyle = '#B4E812';
-  ctx.fill();
-
-  // 7. Left Vertical Tool Icons + Hairline Divider
-  const toolX = cardX + 52;
-  const dividerX = cardX + 116;
-
-  // Ps icon (black square)
-  ctx.fillStyle = '#18181B';
-  drawRoundedRect(ctx, toolX, cardY + 286, 42, 42, 7);
-  ctx.fill();
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '900 32px "Space Grotesk", "Poppins", sans-serif';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 21px "Space Grotesk", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('Ps', toolX + 21, cardY + 314);
+  ctx.fillText('V&C', x + 90, y + 95);
+  const vcW = ctx.measureText('V&C').width;
+  ctx.fillStyle = '#FFD43B';
+  ctx.fillText('.exe', x + 90 + vcW, y + 95);
 
-  // Ai icon (lime square)
+  ctx.fillStyle = 'rgba(255,255,255,0.68)';
+  ctx.font = '700 12px "JetBrains Mono", monospace';
+  ctx.fillText('CREATIVE AGENCY · DHAKA HQ', x + 40, y + 124);
+
+  // Top-right STAFF badge pill
   ctx.fillStyle = '#B8EA14';
-  drawRoundedRect(ctx, toolX, cardY + 344, 42, 42, 7);
+  drawRoundedRect(ctx, x + w - 134, y + 72, 98, 30, 8);
   ctx.fill();
   ctx.fillStyle = '#18181B';
-  ctx.fillText('Ai', toolX + 21, cardY + 372);
+  ctx.font = '900 13px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('STAFF ID', x + w - 85, y + 92);
 
-  // Pen Tool nib icon
-  ctx.strokeStyle = '#18181B';
-  ctx.fillStyle = '#18181B';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(toolX + 21, cardY + 404);
-  ctx.lineTo(toolX + 34, cardY + 426);
-  ctx.lineTo(toolX + 27, cardY + 440);
-  ctx.lineTo(toolX + 15, cardY + 440);
-  ctx.lineTo(toolX + 8, cardY + 426);
-  ctx.closePath();
+  // Smart Gold RFID Chip on left beside portrait
+  const chipX = x + 36;
+  const chipY = y + 230;
+  const chipGrad = ctx.createLinearGradient(chipX, chipY, chipX + 54, chipY + 42);
+  chipGrad.addColorStop(0, '#FDE047');
+  chipGrad.addColorStop(0.5, '#F59E0B');
+  chipGrad.addColorStop(1, '#FDE68A');
+  ctx.fillStyle = chipGrad;
+  drawRoundedRect(ctx, chipX, chipY, 54, 42, 8);
   ctx.fill();
-  ctx.beginPath();
-  ctx.arc(toolX + 21, cardY + 424, 3.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#F5F3E7';
-  ctx.fill();
-
-  // Type [T] dotted box icon
-  ctx.strokeStyle = '#18181B';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([4, 3]);
-  ctx.strokeRect(toolX + 4, cardY + 462, 34, 34);
-  ctx.setLineDash([]);
-  ctx.fillStyle = '#18181B';
-  ctx.font = '800 22px Georgia, serif';
-  ctx.fillText('T', toolX + 21, cardY + 487);
-
-  // Crop icon
-  ctx.strokeStyle = '#18181B';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(toolX + 12, cardY + 516);
-  ctx.lineTo(toolX + 12, cardY + 542);
-  ctx.lineTo(toolX + 38, cardY + 542);
-  ctx.moveTo(toolX + 6, cardY + 523);
-  ctx.lineTo(toolX + 31, cardY + 523);
-  ctx.lineTo(toolX + 31, cardY + 548);
-  ctx.stroke();
-
-  // Vertical divider line
-  ctx.strokeStyle = 'rgba(24, 24, 27, 0.35)';
+  ctx.strokeStyle = '#92400E';
   ctx.lineWidth = 1.6;
+  ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(dividerX, cardY + 282);
-  ctx.lineTo(dividerX, cardY + 595);
+  ctx.moveTo(chipX + 18, chipY);
+  ctx.lineTo(chipX + 18, chipY + 42);
+  ctx.moveTo(chipX + 36, chipY);
+  ctx.lineTo(chipX + 36, chipY + 42);
+  ctx.moveTo(chipX, chipY + 21);
+  ctx.lineTo(chipX + 54, chipY + 21);
   ctx.stroke();
 
-  // 8. Center-Right Portrait Frame (Acid-Lime Studio Glow + Player Photo/Avatar)
-  const photoX = cardX + 140;
-  const photoY = cardY + 274;
-  const photoSize = 296;
+  // Centered Crisp Portrait Frame
+  const pSize = 236;
+  const pX = x + (w - pSize) / 2 + 12;
+  const pY = y + 184;
 
   ctx.save();
-  drawRoundedRect(ctx, photoX, photoY, photoSize, photoSize, 26);
+  drawRoundedRect(ctx, pX, pY, pSize, pSize, 26);
   ctx.clip();
 
   const pGrad = ctx.createRadialGradient(
-    photoX + photoSize * 0.5,
-    photoY + photoSize * 0.42,
-    24,
-    photoX + photoSize * 0.5,
-    photoY + photoSize * 0.5,
-    photoSize * 0.72
+    pX + pSize * 0.5,
+    pY + pSize * 0.4,
+    20,
+    pX + pSize * 0.5,
+    pY + pSize * 0.5,
+    pSize * 0.72
   );
-  pGrad.addColorStop(0, '#C8F724');
-  pGrad.addColorStop(0.6, '#A3DF0B');
-  pGrad.addColorStop(1, '#79B604');
+  pGrad.addColorStop(0, '#D9F99D');
+  pGrad.addColorStop(0.6, '#A3E635');
+  pGrad.addColorStop(1, '#65A30D');
   ctx.fillStyle = pGrad;
-  ctx.fillRect(photoX, photoY, photoSize, photoSize);
+  ctx.fillRect(pX, pY, pSize, pSize);
 
   const portrait = resolvePlayerPortrait(profile);
   try {
@@ -464,93 +363,327 @@ export async function renderIdCardCanvas(profile: PlayerProfile): Promise<HTMLCa
       image.src = portrait.src;
     });
     if (portrait.isCustomPhoto) {
-      const scale = Math.max(photoSize / img.width, photoSize / img.height);
+      const scale = Math.max(pSize / img.width, pSize / img.height);
       const dw = img.width * scale;
       const dh = img.height * scale;
-      ctx.drawImage(img, photoX + (photoSize - dw) / 2, photoY + (photoSize - dh) / 2, dw, dh);
+      ctx.drawImage(img, pX + (pSize - dw) / 2, pY + (pSize - dh) / 2, dw, dh);
     } else {
-      const pad = 12;
-      const scale = Math.min((photoSize - pad * 2) / img.width, (photoSize - pad) / img.height);
+      const pad = 10;
+      const scale = Math.min((pSize - pad * 2) / img.width, (pSize - pad) / img.height);
       const dw = img.width * scale;
       const dh = img.height * scale;
-      ctx.drawImage(img, photoX + (photoSize - dw) / 2, photoY + photoSize - dh, dw, dh);
+      ctx.drawImage(img, pX + (pSize - dw) / 2, pY + pSize - dh, dw, dh);
     }
   } catch {
     ctx.fillStyle = '#18181B';
-    ctx.font = '900 112px "Space Grotesk", sans-serif';
+    ctx.font = '900 84px "Space Grotesk", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(
-      displayName.slice(0, 2).toUpperCase(),
-      photoX + photoSize / 2,
-      photoY + photoSize / 2 + 36
-    );
+    ctx.fillText(displayName.slice(0, 2).toUpperCase(), pX + pSize / 2, pY + pSize / 2 + 28);
   }
   ctx.restore();
 
-  // 9. Player Name (with Acid-Lime Highlighter Underline) + Designation + Perk
-  ctx.textAlign = 'left';
-  const infoX = photoX;
-  const nameY = photoY + photoSize + 48;
+  // Portrait crisp border
+  ctx.strokeStyle = '#18181B';
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, pX, pY, pSize, pSize, 26);
+  ctx.stroke();
 
-  // Acid-lime highlighter bar directly behind bottom half of player name
-  ctx.fillStyle = '#B8EA14';
-  drawRoundedRect(ctx, infoX - 4, nameY - 12, 294, 18, 6);
+  // Centered Name & Role Pill
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#18181B';
+  ctx.font = '900 36px "Noto Sans Bengali", "Space Grotesk", "Poppins", sans-serif';
+  ctx.fillText(displayName, x + w / 2, y + 468, w - 64);
+
+  // Role Pill
+  const roleLabel = profile.designation.toUpperCase();
+  ctx.font = '800 14px "JetBrains Mono", monospace';
+  const roleW = Math.min(w - 80, ctx.measureText(roleLabel).width + 38);
+  ctx.fillStyle = '#FF5A36';
+  drawRoundedRect(ctx, x + (w - roleW) / 2, y + 482, roleW, 30, 15);
   ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(roleLabel, x + w / 2, y + 502);
 
-  ctx.fillStyle = '#141417';
-  ctx.font = '800 34px "Noto Sans Bengali", "Space Grotesk", "Poppins", sans-serif';
-  ctx.fillText(displayName, infoX, nameY, 292);
+  // Structured 2x2 Official Corporate Staff Metadata Grid
+  const gridY = y + 532;
+  const padX = 36;
+  const colW = (w - padX * 2 - 14) / 2;
+  const fields: Array<[string, string]> = [
+    ['EMPLOYEE ID', empCode],
+    ['DEPARTMENT', 'Creative & Design'],
+    ['AGENCY LEVEL', `LV. ${level}`],
+    ['ACCESS STATUS', 'OPPORTUNITY PENDING'],
+  ];
 
-  ctx.fillStyle = '#3F3F46';
-  ctx.font = '600 22px "Poppins", "Noto Sans Bengali", sans-serif';
-  ctx.fillText(profile.designation, infoX, nameY + 34, 292);
+  fields.forEach(([label, value], idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const fx = x + padX + col * (colW + 14);
+    const fy = gridY + row * 62;
+    ctx.fillStyle = '#F4F2EA';
+    drawRoundedRect(ctx, fx, fy, colW, 52, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#E4E2D8';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
-  ctx.fillStyle = '#52525B';
-  ctx.font = '700 14px "Noto Sans Bengali", "JetBrains Mono", sans-serif';
-  ctx.fillText(`${profile.copingStyle} · LV.${levelInfo.level}`, infoX, nameY + 58, 292);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#71717A';
+    ctx.font = '700 10.5px "JetBrains Mono", monospace';
+    ctx.fillText(label, fx + 12, fy + 19, colW - 24);
+    ctx.fillStyle = '#18181B';
+    ctx.font = '800 14px "JetBrains Mono", "Noto Sans Bengali", sans-serif';
+    ctx.fillText(value, fx + 12, fy + 40, colW - 24);
+  });
 
-  // 10. Bottom Barcode + Vertical Hairline + Motto
-  const barX = cardX + 52;
-  const barY = cardY + cardH - 88;
+  // Bottom Barcode + Serial Bar
+  const barY = y + h - 102;
+  ctx.strokeStyle = '#E4E2D8';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x + 36, barY - 14);
+  ctx.lineTo(x + w - 36, barY - 14);
+  ctx.stroke();
+
   const bars = getBarcodeBars(`${displayName}-${empCode}`);
   ctx.fillStyle = '#18181B';
-  let cx = barX;
+  let bx = x + 40;
   for (let i = 0; i < bars.length; i++) {
     const bw = bars[i] * 2.2;
-    if (i % 2 === 0) {
-      ctx.fillRect(cx, barY, bw, 46);
-    }
-    cx += bw + 1.8;
-    if (cx > barX + 196) break;
+    if (i % 2 === 0) ctx.fillRect(bx, barY, bw, 46);
+    bx += bw + 1.8;
+    if (bx > x + w - 180) break;
   }
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#52525B';
+  ctx.font = '700 12px "JetBrains Mono", monospace';
+  ctx.fillText(`${empCode} · FRONT PASS`, x + 40, barY + 64);
+
+  // Official Crimson Rubber Verification Seal
+  drawAgencySeal(ctx, x + w - 92, y + h - 86, 58);
+
+  ctx.restore();
+  drawPunchSlot(ctx, x, y, w);
+}
+
+function drawBackCard(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  profile: PlayerProfile,
+  empCode: string
+) {
+  drawCardBase(ctx, x, y, w, h, '#17122B');
+
+  ctx.save();
+  drawRoundedRect(ctx, x, y, w, h, 32);
+  ctx.clip();
+
+  // 1. Glossy Black Magnetic Stripe near top (below punch slot)
+  const magY = y + 66;
+  ctx.fillStyle = '#07060B';
+  ctx.fillRect(x, magY, w, 64);
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillRect(x, magY + 12, w, 6);
+  ctx.fillStyle = '#B8EA14';
+  ctx.fillRect(x, magY + 64, w, 4);
+
+  // 2. Back Title
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#B8EA14';
+  ctx.font = '800 12px "JetBrains Mono", monospace';
+  ctx.fillText('OFFICIAL PROPERTY OF V&C.EXE AGENCY · DHAKA', x + w / 2, magY + 98);
+
+  // 3. Official Agency Rules Card (Satirical Banglish)
+  const rulesX = x + 34;
+  const rulesY = magY + 116;
+  const rulesW = w - 68;
+  const rulesH = 226;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+  drawRoundedRect(ctx, rulesX, rulesY, rulesW, rulesH, 16);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#FFD43B';
+  ctx.font = '800 13px "JetBrains Mono", monospace';
+  ctx.fillText('AGENCY RULES & TERMS', rulesX + 18, rulesY + 28);
+
+  const rules = [
+    '01. অফিস শেষ ৫:১৫ PM — তবে ৫:১৪-তে আর্জেন্ট চেঞ্জ এলে বসতেই হবে।',
+    '02. এই কার্ড হারালে বড় সাহেবকে ২ কাপ দুধ-চা ও ৪টা সিঙ্গাড়া জরিমানা।',
+    '03. ট্যালেন্ট ইনস্টলড থাকলেও ইনক্রিমেন্ট নেক্সট কোয়ার্টারে পেন্ডিং।',
+  ];
+  let ry = rulesY + 58;
+  ctx.fillStyle = '#E4E4E7';
+  ctx.font = '600 14.5px "Noto Sans Bengali", sans-serif';
+  for (const r of rules) {
+    ry = wrapText(ctx, r, rulesX + 18, ry, rulesW - 36, 22, 2) + 10;
+  }
+
+  // 4. Staff Emergency / Superpower Metadata Rows
+  const infoY = rulesY + rulesH + 20;
+  const infoRows: Array<[string, string]> = [
+    ['SUPERPOWER', profile.copingStyle],
+    ['BLOOD GROUP', 'Cha+ (Milk Tea Positive)'],
+    ['RETURN IF FOUND', 'বড় সাহেবের ডেস্ক · ঢাকা এজেন্সি হেডকোয়ার্টার'],
+    ['OFFICIAL PORTAL', 'vnc-exe.vercel.app'],
+  ];
+  infoRows.forEach(([k, v], idx) => {
+    const iy = infoY + idx * 42;
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    drawRoundedRect(ctx, rulesX, iy, rulesW, 34, 8);
+    ctx.fill();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#A1A1AA';
+    ctx.font = '700 11px "JetBrains Mono", monospace';
+    ctx.fillText(k, rulesX + 12, iy + 21);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#FFFBF2';
+    ctx.font = '700 13px "Noto Sans Bengali", "JetBrains Mono", sans-serif';
+    ctx.fillText(v, rulesX + rulesW - 12, iy + 21, rulesW - 150);
+  });
+
+  // 5. Authorized Signature Panel (Left) + Crisp QR Matrix (Right)
+  const botY = y + h - 196;
+  const sigW = rulesW - 148;
+  ctx.fillStyle = '#FFFBF2';
+  drawRoundedRect(ctx, rulesX, botY, sigW, 124, 14);
+  ctx.fill();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#71717A';
+  ctx.font = '700 10px "JetBrains Mono", monospace';
+  ctx.fillText('AUTHORIZED SIGNATURE', rulesX + 14, botY + 22);
+
+  // Stylized cursive signature stroke ("Boro Saheb")
+  ctx.fillStyle = '#18181B';
+  ctx.font = 'italic 700 32px Georgia, serif';
+  ctx.fillText('Boro Saheb', rulesX + 16, botY + 72);
+
+  ctx.strokeStyle = '#A1A1AA';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(rulesX + 14, botY + 86);
+  ctx.lineTo(rulesX + sigW - 14, botY + 86);
+  ctx.stroke();
 
   ctx.fillStyle = '#52525B';
   ctx.font = '700 11px "JetBrains Mono", monospace';
-  ctx.fillText(empCode, barX, barY + 62);
+  ctx.fillText('Managing Director · V&C.exe', rulesX + 14, botY + 106);
 
-  // Divider beside barcode
-  ctx.strokeStyle = 'rgba(24, 24, 27, 0.35)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(barX + 218, barY + 2);
-  ctx.lineTo(barX + 218, barY + 54);
-  ctx.stroke();
-
-  ctx.fillStyle = '#27272A';
-  ctx.font = '600 16px "Space Grotesk", "Poppins", sans-serif';
-  ctx.fillText('Talent installed.', barX + 236, barY + 16);
-  ctx.fillText('Opportunity', barX + 236, barY + 36);
-  ctx.fillText('pending.', barX + 236, barY + 56);
-
-  // Small acid-lime starburst hugging bottom-right corner of card
-  ctx.save();
-  ctx.fillStyle = '#B8EA14';
-  drawStarburst(ctx, cardX + cardW + 8, cardY + cardH - 86, 9, 58, 22, 0.35);
+  // QR Code Box
+  const qrSize = 124;
+  const qrX = rulesX + rulesW - qrSize;
+  ctx.fillStyle = '#FFFFFF';
+  drawRoundedRect(ctx, qrX, botY, qrSize, qrSize, 14);
   ctx.fill();
-  ctx.restore();
 
-  // 11. Official Circular Agency Rubber Seal / Stamp!
-  drawAgencySeal(ctx, cardX + cardW - 76, cardY + 558, 66);
+  const matrix = getQrMatrix(`VNC-${empCode}-${profile.name}`);
+  const cell = (qrSize - 24) / matrix.length;
+  ctx.fillStyle = '#18181B';
+  matrix.forEach((row, r) => {
+    row.forEach((on, c) => {
+      if (on) {
+        ctx.fillRect(qrX + 12 + c * cell, botY + 12 + r * cell, Math.ceil(cell), Math.ceil(cell));
+      }
+    });
+  });
+
+  // Bottom Validity Bar
+  ctx.fillStyle = '#FF5A36';
+  ctx.fillRect(x, y + h - 46, w, 46);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 12px "JetBrains Mono", monospace';
+  ctx.fillText(`VALID UNTIL: NEXT QUARTER INCREMENT · ${empCode}`, x + w / 2, y + h - 19);
+
+  ctx.restore();
+  drawPunchSlot(ctx, x, y, w);
+}
+
+/**
+ * Renders a crisp 1560x1080 Dual-Side (Front + Back) Studio Presentation Sheet PNG
+ * of the official V&C.exe Agency PVC ID Card.
+ */
+export async function renderIdCardCanvas(profile: PlayerProfile): Promise<HTMLCanvasElement> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
+  const width = 1560;
+  const height = 1080;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas context unavailable');
+
+  const displayName = profile.name.trim() || 'Unnamed Designer';
+  const levelInfo = computeLevelInfo(profile.progress.totalXp);
+  const empCode = getAgencyEmployeeCode(displayName);
+
+  // Studio Backdrop
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, '#120D22');
+  bg.addColorStop(0.5, '#1D1438');
+  bg.addColorStop(1, '#120D22');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle ambient purple/lime spotlights behind both cards
+  const g1 = ctx.createRadialGradient(460, 540, 40, 460, 540, 420);
+  g1.addColorStop(0, 'rgba(184, 234, 20, 0.16)');
+  g1.addColorStop(1, 'rgba(184, 234, 20, 0)');
+  ctx.fillStyle = g1;
+  ctx.fillRect(0, 0, width, height);
+
+  const g2 = ctx.createRadialGradient(1100, 540, 40, 1100, 540, 420);
+  g2.addColorStop(0, 'rgba(255, 90, 54, 0.18)');
+  g2.addColorStop(1, 'rgba(255, 90, 54, 0)');
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, 0, width, height);
+
+  // Header label
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.font = '800 15px "JetBrains Mono", monospace';
+  ctx.fillText(
+    `V&C.EXE OFFICIAL AGENCY STAFF PASS · FRONT & BACK EDITION · ${empCode}`,
+    width / 2,
+    56
+  );
+
+  // Card dimensions (CR80 vertical PVC card ratio)
+  const cardW = 540;
+  const cardH = 840;
+  const gap = 90;
+  const frontX = (width - (cardW * 2 + gap)) / 2;
+  const backX = frontX + cardW + gap;
+  const cardY = 124;
+
+  // Front & Back side labels above each card
+  ctx.fillStyle = '#B8EA14';
+  ctx.font = '800 13px "JetBrains Mono", monospace';
+  ctx.fillText('● FRONT SIDE', frontX + cardW / 2, 102);
+  ctx.fillStyle = '#FFD43B';
+  ctx.fillText('● BACK SIDE', backX + cardW / 2, 102);
+
+  await drawFrontCard(ctx, frontX, cardY, cardW, cardH, profile, empCode, levelInfo.level);
+  drawBackCard(ctx, backX, cardY, cardW, cardH, profile, empCode);
+
+  // Footer
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.font = '700 13px "JetBrains Mono", monospace';
+  ctx.fillText('V&C.EXE — TALENT INSTALLED. OPPORTUNITY PENDING. · VNC-EXE.VERCEL.APP', width / 2, height - 34);
 
   return canvas;
 }
@@ -573,17 +706,17 @@ export async function downloadIdCardPng(profile: PlayerProfile): Promise<void> {
     .replace(/^-|-$/g, '');
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
-  link.download = `vnc-agency-id-${slug || 'card'}.png`;
+  link.download = `vnc-agency-id-front-back-${slug || 'card'}.png`;
   link.click();
 }
 
 export async function shareIdCard(profile: PlayerProfile): Promise<string> {
   const displayName = profile.name.trim() || 'Designer';
-  const shareText = `V&C.exe Official Agency ID Card — ${displayName} (${profile.designation})\nTalent installed. Opportunity pending.`;
+  const shareText = `V&C.exe Official Agency ID Card (Front & Back) — ${displayName} (${profile.designation})\nTalent installed. Opportunity pending.`;
 
   try {
     const blob = await renderIdCardBlob(profile);
-    const file = new File([blob], 'vnc-agency-id.png', { type: 'image/png' });
+    const file = new File([blob], 'vnc-agency-id-front-back.png', { type: 'image/png' });
 
     if (
       typeof navigator !== 'undefined' &&
@@ -596,7 +729,7 @@ export async function shareIdCard(profile: PlayerProfile): Promise<string> {
         text: shareText,
         files: [file],
       });
-      return 'ID Card shared!';
+      return 'ID Card (Front + Back) shared!';
     }
 
     if (
@@ -606,7 +739,7 @@ export async function shareIdCard(profile: PlayerProfile): Promise<string> {
       typeof ClipboardItem !== 'undefined'
     ) {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      return 'ID Card PNG copied to clipboard!';
+      return 'Front + Back ID Card PNG copied to clipboard!';
     }
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
@@ -614,12 +747,11 @@ export async function shareIdCard(profile: PlayerProfile): Promise<string> {
     }
   }
 
-  // Fallback: copy caption & download PNG cleanly
   try {
     await navigator.clipboard?.writeText(shareText);
   } catch {
     // ignore clipboard errors
   }
   await downloadIdCardPng(profile);
-  return 'ID Card PNG saved & caption copied!';
+  return 'Front + Back ID Card PNG saved & caption copied!';
 }

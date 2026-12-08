@@ -5,6 +5,7 @@ import {
   Check,
   Download,
   Printer,
+  RefreshCw,
   RotateCcw,
   Share2,
   Sparkles,
@@ -21,6 +22,7 @@ import {
   downloadIdCardPng,
   getAgencyEmployeeCode,
   getBarcodeBars,
+  getQrMatrix,
   shareIdCard,
 } from '../utils/idCardExport';
 import { soundEngine } from '../utils/sound';
@@ -42,7 +44,7 @@ export function IdCardScreen({
 }: IdCardScreenProps) {
   const [printRun, setPrintRun] = useState(0);
   const [stage, setStage] = useState<PrintStage>('printing');
-  const [swingPulse, setSwingPulse] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -56,6 +58,10 @@ export function IdCardScreen({
     () => getBarcodeBars(`${displayName}-${empCode}`),
     [displayName, empCode]
   );
+  const qrMatrix = useMemo(
+    () => getQrMatrix(`VNC-${empCode}-${profile.name}`),
+    [empCode, profile.name]
+  );
 
   const showToast = (msg: string) => {
     if (!msg) return;
@@ -65,28 +71,28 @@ export function IdCardScreen({
     }, 2600);
   };
 
-  // Choreographed thermal/PVC printer drop + subtle step ticks + Agency Rubber Stamp slam!
+  // Choreographed PVC badge printer drop + step ticks + crimson agency seal slam
   useEffect(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
     setStage('printing');
+    setIsFlipped(false);
 
-    // Stepped printer feed sound ticks matching the card descending out of the top slot
     soundEngine.playClip('pop_click', 0.55, 120);
-    soundEngine.playClip('pop_click', 0.55, 520);
-    soundEngine.playClip('pop_click', 0.58, 940);
-    soundEngine.playClip('pop_click', 0.6, 1360);
-    soundEngine.playClip('whistle_zing', 0.5, 1750);
+    soundEngine.playClip('pop_click', 0.55, 500);
+    soundEngine.playClip('pop_click', 0.58, 900);
+    soundEngine.playClip('pop_click', 0.6, 1300);
+    soundEngine.playClip('whistle_zing', 0.5, 1700);
 
     const tStamp = window.setTimeout(() => {
       setStage('stamping');
       soundEngine.playClip('slap', 0.88, 40);
       soundEngine.playClip('ding', 0.92, 220);
-    }, 2050);
+    }, 2000);
 
     const tReady = window.setTimeout(() => {
       setStage('ready');
-    }, 2650);
+    }, 2600);
 
     timersRef.current = [tStamp, tReady];
     return () => {
@@ -100,7 +106,7 @@ export function IdCardScreen({
     try {
       await downloadIdCardPng(profile);
       soundEngine.playClip('ding', 0.95);
-      showToast('High-res ID Card PNG downloaded!');
+      showToast('Front + Back ID Card PNG downloaded!');
     } catch {
       soundEngine.playLogicalWrong();
       showToast('Download failed — try again.');
@@ -129,10 +135,10 @@ export function IdCardScreen({
     setPrintRun((n) => n + 1);
   };
 
-  const handleCardTap = () => {
+  const handleFlipCard = () => {
     if (stage === 'printing') return;
-    soundEngine.playHoverPop();
-    setSwingPulse((n) => n + 1);
+    soundEngine.playClip('whistle_zing', 0.55, 0);
+    setIsFlipped((prev) => !prev);
   };
 
   const isStamped = stage === 'stamping' || stage === 'ready';
@@ -140,14 +146,14 @@ export function IdCardScreen({
   return (
     <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-2 pb-8 flex-1 flex flex-col justify-center">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-center">
-        {/* LEFT / MAIN: Purple Poster Stage with Printing + Hanging + Stamped PVC ID Card */}
+        {/* LEFT STAGE: Realistic Studio Showcase + Mechanical Printer + 3D Flippable Front/Back PVC ID Card */}
         <section className="lg:col-span-7 flex flex-col items-center">
-          <div className="relative w-full max-w-[460px] rounded-[28px] border-[3px] border-[#18181B] shadow-[6px_6px_0px_#18181B] overflow-hidden bg-gradient-to-br from-[#7230E6] via-[#6624D9] to-[#581CC4] pb-8 pt-0 select-none">
-            {/* Top Mechanical ID Card Printer Slot */}
-            <div className="relative z-30 w-full bg-[#18181B] border-b-[3px] border-[#18181B] px-4 py-2.5 flex items-center justify-between">
+          <div className="relative w-full max-w-[468px] rounded-[28px] border-[3px] border-[#18181B] shadow-[6px_6px_0px_#18181B] overflow-hidden bg-gradient-to-b from-[#130D24] via-[#1C1438] to-[#120C21] pb-6 pt-0 select-none">
+            {/* Top Mechanical ID Printer Status Bar */}
+            <div className="relative z-30 w-full bg-[#09090B] border-b-2 border-white/10 px-4 py-2.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span
-                  className={`w-2.5 h-2.5 rounded-full border border-black ${
+                  className={`w-2.5 h-2.5 rounded-full ${
                     stage === 'printing'
                       ? 'bg-[#B8EA14] animate-ping'
                       : 'bg-[#2EC4B6]'
@@ -155,394 +161,453 @@ export function IdCardScreen({
                 />
                 <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-white">
                   {stage === 'printing'
-                    ? 'PRINTING OFFICIAL ID CARD...'
+                    ? 'PRINTING PVC ID BADGE...'
                     : stage === 'stamping'
-                      ? 'STAMPING AGENCY SEAL...'
-                      : 'V&C.EXE ID PRINTER · ISSUED'}
+                      ? 'APPLYING OFFICIAL SEAL...'
+                      : isFlipped
+                        ? 'VIEWING BACK SIDE · CLICK TO FLIP'
+                        : 'VIEWING FRONT SIDE · CLICK TO FLIP'}
                 </span>
               </div>
-              <span className="font-mono text-[10px] font-bold text-[#B8EA14]">
+              <span className="font-mono text-[10px] font-extrabold text-[#B8EA14]">
                 {empCode}
               </span>
             </div>
 
-            {/* Dark Printer Feed Slot Lip */}
+            {/* Dark Printer Feed Slot */}
             <div
               aria-hidden="true"
-              className="relative z-20 mx-auto w-44 h-2.5 rounded-b-xl bg-[#09090B] border-x-2 border-b-2 border-[#3F3F46] shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
+              className="relative z-20 mx-auto w-48 h-2.5 rounded-b-xl bg-[#040406] border-x-2 border-b-2 border-white/15 shadow-[0_8px_18px_rgba(0,0,0,0.65)]"
             />
 
-            {/* Background Decorative Studio Poster Elements (exact reference vibe) */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-              {/* Top-left & bottom-right subtle dot grids */}
-              <div className="absolute top-14 left-4 grid grid-cols-6 gap-1.5 opacity-25">
-                {Array.from({ length: 24 }).map((_, i) => (
-                  <span key={`tl-${i}`} className="w-1 h-1 rounded-full bg-white" />
-                ))}
-              </div>
-              <div className="absolute bottom-4 right-5 grid grid-cols-6 gap-1.5 opacity-25">
-                {Array.from({ length: 24 }).map((_, i) => (
-                  <span key={`br-${i}`} className="w-1 h-1 rounded-full bg-white" />
-                ))}
-              </div>
+            {/* Subtle Studio Spotlight Glow behind Card */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full blur-[70px] opacity-35"
+              style={{
+                background: isFlipped
+                  ? 'radial-gradient(circle, #FF5A36 0%, transparent 72%)'
+                  : 'radial-gradient(circle, #B8EA14 0%, transparent 72%)',
+              }}
+            />
 
-              {/* Oversized Ps / Photoshop / Ai / Illustrator background type */}
-              <span className="absolute -right-2 top-12 font-display font-black text-[110px] leading-none text-white/15 rotate-6">
-                Ps
-              </span>
-              <span
-                className="absolute inset-x-0 top-28 text-center font-display font-bold text-[74px] leading-none text-transparent rotate-3 whitespace-nowrap"
-                style={{ WebkitTextStroke: '1.5px rgba(255,255,255,0.22)' }}
-              >
-                Photoshop
-              </span>
-              <span className="absolute left-3 bottom-3 font-display font-black text-[104px] leading-none text-white/15 -rotate-12">
-                Ai
-              </span>
-              <span
-                className="absolute left-28 bottom-5 font-display font-semibold text-[42px] leading-none text-transparent -rotate-6"
-                style={{ WebkitTextStroke: '1.2px rgba(255,255,255,0.24)' }}
-              >
-                Illustrator
-              </span>
-
-              {/* Flowing acid-lime bezier squiggle */}
-              <svg
-                viewBox="0 0 460 120"
-                className="absolute inset-x-0 bottom-24 w-full h-28 opacity-95"
-                fill="none"
-              >
-                <path
-                  d="M-10 82 C 38 45, 58 104, 112 72 C 185 28, 320 62, 375 76 C 412 86, 438 52, 470 22"
-                  stroke="#B8EA14"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-
-              {/* Big acid-lime jagged starburst behind left side of ID card */}
-              <svg
-                viewBox="0 0 220 220"
-                className="absolute -left-6 top-[40%] w-48 h-48 -translate-y-1/2 drop-shadow-[0_6px_12px_rgba(0,0,0,0.16)]"
-              >
-                <polygon
-                  fill="#B8EA14"
-                  points="110,8 128,62 184,34 156,88 212,108 158,128 188,182 132,156 112,212 92,158 36,184 64,130 8,110 62,90 34,36 90,64"
-                />
-              </svg>
-            </div>
-
-            {/* HANGING LANYARD + SWIVEL CLASP + PVC ID CARD (Prints smoothly top-to-bottom & swings!) */}
-            <div className="relative z-10 flex justify-center -mt-2">
+            {/* HANGING LANYARD + BRUSHED METAL CLASP + 3D FLIPPABLE REALISTIC PVC ID CARD */}
+            <div className="relative z-10 flex flex-col items-center -mt-2">
               <motion.div
                 key={`print-${printRun}`}
-                initial={{ y: -560, rotate: -4 }}
+                initial={{ y: -560, rotate: -3.5 }}
                 animate={{
-                  y: [-560, -420, -285, -155, -55, 0],
-                  rotate: [-4.2, 3.8, -3.2, 2.5, -1.6, 0.8, 0],
+                  y: [-560, -420, -280, -150, -50, 0],
+                  rotate: [-3.5, 3.2, -2.5, 1.8, -1.0, 0.4, 0],
                 }}
                 transition={{
                   y: {
-                    duration: 2.05,
+                    duration: 1.95,
                     times: [0, 0.22, 0.44, 0.68, 0.88, 1],
                     ease: ['easeOut', 'easeInOut', 'easeOut', 'easeInOut', 'easeOut'],
                   },
-                  rotate: {
-                    duration: 2.8,
-                    ease: 'easeOut',
-                  },
+                  rotate: { duration: 2.6, ease: 'easeOut' },
                 }}
                 style={{ transformOrigin: 'top center' }}
                 className="flex flex-col items-center"
               >
-                {/* Continuous gentle pendulum sway + tap swing pulse */}
-                <motion.div
-                  key={`sway-${swingPulse}`}
-                  animate={
-                    swingPulse > 0
-                      ? { rotate: [0, -5.5, 4.2, -2.6, 1.4, -0.6, 0] }
-                      : { rotate: [-0.8, 0.8, -0.8] }
-                  }
-                  transition={
-                    swingPulse > 0
-                      ? { duration: 1.5, ease: 'easeOut' }
-                      : { duration: 4.2, repeat: Infinity, ease: 'easeInOut', delay: 2.3 }
-                  }
-                  style={{ transformOrigin: 'top center' }}
-                  onClick={handleCardTap}
-                  title="Tap ID card to swing!"
-                  className="flex flex-col items-center cursor-pointer"
+                {/* Woven Agency Lanyard Strap */}
+                <div className="relative w-12 h-14 bg-gradient-to-r from-[#18181B] via-[#27272A] to-[#18181B] border-x border-white/15 flex flex-col items-center justify-between py-2 shadow-lg">
+                  <span className="font-mono text-[7px] font-black tracking-widest text-[#B8EA14]">
+                    V&amp;C.EXE
+                  </span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-white via-[#D4D4D8] to-[#52525B] border border-black" />
+                </div>
+
+                {/* Brushed Chrome Swivel Clasp */}
+                <svg
+                  viewBox="0 0 110 96"
+                  className="w-[62px] h-[56px] -mt-1.5 -mb-5 z-20 drop-shadow-[0_4px_8px_rgba(0,0,0,0.5)]"
                 >
-                  {/* Acid-Lime Woven Lanyard Strap */}
-                  <div className="relative w-14 h-20 bg-gradient-to-r from-[#9AD60A] via-[#BAEE18] to-[#92CC08] border-x border-black/15 flex flex-col items-center justify-between py-2.5 shadow-md">
-                    {/* Tiny black starburst emblem */}
-                    <svg viewBox="0 0 32 32" className="w-5 h-5">
-                      <polygon
-                        fill="#18181B"
-                        points="16,2 19,10 27,6 22,14 30,16 22,19 26,27 18,22 16,30 13,22 5,26 10,18 2,16 10,13 6,5 14,10"
-                      />
-                    </svg>
-                    {/* Metallic rivet dot */}
-                    <span className="w-3 h-3 rounded-full bg-gradient-to-br from-white via-[#D4D4D8] to-[#52525B] border border-[#18181B] shadow-inner" />
-                  </div>
+                  <defs>
+                    <linearGradient id="pvcClipGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#71717A" />
+                      <stop offset="35%" stopColor="#F4F4F5" />
+                      <stop offset="68%" stopColor="#A1A1AA" />
+                      <stop offset="100%" stopColor="#3F3F46" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M22 8 L88 8 L55 44 Z"
+                    fill="none"
+                    stroke="#09090B"
+                    strokeWidth="11"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M22 8 L88 8 L55 44 Z"
+                    fill="none"
+                    stroke="url(#pvcClipGrad)"
+                    strokeWidth="6.5"
+                    strokeLinejoin="round"
+                  />
+                  <rect
+                    x="44"
+                    y="38"
+                    width="22"
+                    height="15"
+                    rx="4"
+                    fill="url(#pvcClipGrad)"
+                    stroke="#09090B"
+                    strokeWidth="2.4"
+                  />
+                  <path
+                    d="M45 53 L65 53 L69 78 C70 92, 40 92, 42 76 L50 76 C49 84, 61 84, 61 77 L45 77 Z"
+                    fill="url(#pvcClipGrad)"
+                    stroke="#09090B"
+                    strokeWidth="2.4"
+                    strokeLinejoin="round"
+                  />
+                </svg>
 
-                  {/* Realistic Chrome Swivel Clasp SVG hooking into card slot */}
-                  <svg
-                    viewBox="0 0 110 118"
-                    className="w-[74px] h-[78px] -mt-2 -mb-6 z-20 drop-shadow-[0_4px_6px_rgba(0,0,0,0.35)]"
+                {/* TRUE 3D PERSPECTIVE FLIP CONTAINER (CLICK CARD TO FLIP FRONT <-> BACK!) */}
+                <div
+                  style={{ perspective: '1300px' }}
+                  className="w-[292px] sm:w-[314px] h-[468px] sm:h-[494px] cursor-pointer"
+                  onClick={handleFlipCard}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleFlipCard();
+                    }
+                  }}
+                  aria-label={isFlipped ? 'Flip ID card to Front Side' : 'Flip ID card to Back Side'}
+                  title={isFlipped ? 'Click to flip to Front Side' : 'Click to flip to Back Side'}
+                >
+                  <motion.div
+                    animate={{ rotateY: isFlipped ? 180 : 0 }}
+                    transition={{ type: 'spring', stiffness: 210, damping: 22 }}
+                    style={{ transformStyle: 'preserve-3d' }}
+                    className="relative w-full h-full"
                   >
-                    <defs>
-                      <linearGradient id="metalGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="#71717A" />
-                        <stop offset="35%" stopColor="#F4F4F5" />
-                        <stop offset="65%" stopColor="#A1A1AA" />
-                        <stop offset="100%" stopColor="#3F3F46" />
-                      </linearGradient>
-                    </defs>
-                    {/* Triangular D-ring */}
-                    <path
-                      d="M18 10 L92 10 L55 54 Z"
-                      fill="none"
-                      stroke="#18181B"
-                      strokeWidth="12"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M18 10 L92 10 L55 54 Z"
-                      fill="none"
-                      stroke="url(#metalGrad)"
-                      strokeWidth="7"
-                      strokeLinejoin="round"
-                    />
-                    {/* Swivel barrel */}
-                    <rect
-                      x="43"
-                      y="46"
-                      width="24"
-                      height="18"
-                      rx="5"
-                      fill="url(#metalGrad)"
-                      stroke="#18181B"
-                      strokeWidth="2.5"
-                    />
-                    {/* Lobster clasp body + curved hook */}
-                    <path
-                      d="M44 64 L66 64 L71 96 C72 114, 38 114, 41 94 L49 94 C48 105, 62 105, 62 95 L44 95 Z"
-                      fill="url(#metalGrad)"
-                      stroke="#18181B"
-                      strokeWidth="2.5"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+                    {/* ==================== FRONT SIDE OF REAL PVC ID CARD ==================== */}
+                    <div
+                      style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
+                      className="absolute inset-0 rounded-[22px] bg-[#FFFDF7] border border-white/25 shadow-[0_24px_42px_rgba(0,0,0,0.58)] overflow-hidden flex flex-col justify-between text-left"
+                    >
+                      {/* Subtle glossy PVC sheen reflection */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-white/25 z-30"
+                      />
 
-                  {/* CREAM PVC ID CARD */}
-                  <div className="relative w-[268px] sm:w-[292px] rounded-[22px] bg-[#F5F3E7] border border-black/15 shadow-[0_22px_36px_rgba(18,6,48,0.48)] px-5 pt-4 pb-5 text-left">
-                    {/* Punch Slot at top center */}
-                    <div className="mx-auto w-14 h-3.5 rounded-full bg-[#6624D9] border border-black/20 shadow-inner mb-3" />
+                      {/* Dark Agency Top Header Band */}
+                      <div className="relative bg-gradient-to-r from-[#120D22] to-[#26184C] px-4 pt-3 pb-3.5 text-white">
+                        {/* Punch Slot */}
+                        <div className="mx-auto w-14 h-3 rounded-full bg-[#130D24] border border-white/20 shadow-inner mb-2.5" />
 
-                    {/* Stacked Editorial Header ("official / graphic / designer.") */}
-                    <div className="pl-2 mb-3.5 leading-[0.88]">
-                      <div className="font-display font-semibold text-base sm:text-lg text-[#18181B] tracking-tight">
-                        official
-                      </div>
-                      <div className="font-display font-black text-[42px] sm:text-[46px] text-[#18181B] tracking-[-0.04em]">
-                        graphic
-                      </div>
-                      <div className="font-display font-medium text-[34px] sm:text-[38px] text-[#18181B] tracking-[-0.03em] flex items-baseline">
-                        <span>designer</span>
-                        <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#B4E812] ml-1 shrink-0" />
-                      </div>
-                    </div>
-
-                    {/* Middle Grid: Designer Tools Left + Lime Portrait Frame Right */}
-                    <div className="flex gap-3 items-stretch">
-                      {/* Left Designer Tool Column + Hairline */}
-                      <div className="w-8 pr-2 border-r border-[#18181B]/30 flex flex-col items-center justify-between py-1 shrink-0">
-                        <span className="w-6 h-6 rounded-[5px] bg-[#18181B] text-white font-display font-extrabold text-[11px] flex items-center justify-center">
-                          Ps
-                        </span>
-                        <span className="w-6 h-6 rounded-[5px] bg-[#B8EA14] text-[#18181B] font-display font-extrabold text-[11px] flex items-center justify-center">
-                          Ai
-                        </span>
-                        {/* Pen Nib SVG */}
-                        <svg viewBox="0 0 24 24" className="w-5 h-5 text-[#18181B]" fill="currentColor">
-                          <path d="M12 2L19 13L15.5 21H8.5L5 13L12 2ZM12 10.5C11.17 10.5 10.5 11.17 10.5 12C10.5 12.83 11.17 13.5 12 13.5C12.83 13.5 13.5 12.83 13.5 12C13.5 11.17 12.83 10.5 12 10.5Z" />
-                        </svg>
-                        {/* Type [T] dotted icon */}
-                        <span className="w-5 h-5 border border-dashed border-[#18181B] font-serif font-extrabold text-xs text-[#18181B] flex items-center justify-center">
-                          T
-                        </span>
-                        {/* Crop icon */}
-                        <svg
-                          viewBox="0 0 24 24"
-                          className="w-5 h-5 text-[#18181B]"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                        >
-                          <path d="M6 2v14a2 2 0 0 0 2 2h14" />
-                          <path d="M18 22V8a2 2 0 0 0-2-2H2" />
-                        </svg>
-                      </div>
-
-                      {/* Right Portrait + Name + Designation */}
-                      <div className="flex-1 min-w-0 flex flex-col">
-                        {/* Acid-Lime Studio Portrait Frame — Uploaded Photo OR Unique Chibi Designer Avatar */}
-                        <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[radial-gradient(circle_at_50%_42%,#C8F724_0%,#A3DF0B_60%,#79B604_100%)] flex items-end justify-center shadow-inner">
-                          <img
-                            src={portrait.src}
-                            alt={displayName}
-                            draggable={false}
-                            className={
-                              portrait.isCustomPhoto
-                                ? 'w-full h-full object-cover'
-                                : 'w-[94%] h-[94%] object-contain object-bottom drop-shadow-[0_4px_6px_rgba(24,24,27,0.22)]'
-                            }
-                          />
-                        </div>
-
-                        {/* Player Name with Acid-Lime Highlighter Bar */}
-                        <div className="mt-3">
-                          <div className="relative inline-block max-w-full">
-                            <span
-                              aria-hidden="true"
-                              className="absolute inset-x-0 bottom-0.5 h-2.5 rounded-sm bg-[#B8EA14]"
-                            />
-                            <h2 className="relative font-display font-extrabold text-lg sm:text-xl text-[#141417] leading-tight truncate pr-1">
-                              {displayName}
-                            </h2>
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="flex gap-1" aria-hidden="true">
+                                <span className="w-2 h-2 rounded-full bg-[#FF5A36]" />
+                                <span className="w-2 h-2 rounded-full bg-[#FFC93C]" />
+                                <span className="w-2 h-2 rounded-full bg-[#2EC4B6]" />
+                              </span>
+                              <span className="font-display font-black text-base tracking-tight leading-none">
+                                V&amp;C<span className="text-[#FFD43B]">.exe</span>
+                              </span>
+                            </div>
+                            <span className="block font-mono text-[8px] font-bold tracking-widest text-white/65 mt-0.5">
+                              CREATIVE AGENCY · DHAKA HQ
+                            </span>
                           </div>
-                          <p className="text-xs sm:text-[13px] font-semibold text-[#3F3F46] leading-tight mt-0.5 truncate">
-                            {profile.designation}
-                          </p>
-                          <p className="text-[10px] font-bold text-[#71717A] mt-0.5 truncate">
-                            {profile.copingStyle} · LV.{levelInfo.level}
-                          </p>
+                          <span className="px-2 py-0.5 rounded-md bg-[#B8EA14] text-[#18181B] font-mono text-[9.5px] font-black tracking-wider">
+                            STAFF ID
+                          </span>
+                        </div>
+
+                        {/* Acid-lime + Coral Dual Accent Rule */}
+                        <div className="absolute inset-x-0 bottom-0 h-1.5 flex">
+                          <span className="w-2/3 bg-[#B8EA14]" />
+                          <span className="w-1/3 bg-[#FF5A36]" />
                         </div>
                       </div>
-                    </div>
 
-                    {/* Bottom Barcode + Vertical Divider + Agency Motto */}
-                    <div className="mt-4 pt-2 flex items-center gap-3">
-                      <div className="flex-1">
-                        <div className="flex items-stretch h-7 gap-[1.5px] overflow-hidden">
+                      {/* Middle Portrait + Smart Gold RFID Chip + Identity */}
+                      <div className="px-4 pt-3.5 pb-2 flex-1 flex flex-col items-center">
+                        <div className="relative w-full flex items-center justify-center">
+                          {/* Gold Smart Office RFID Chip */}
+                          <div
+                            aria-hidden="true"
+                            className="absolute left-1 top-6 w-8 h-6 rounded-[5px] bg-gradient-to-br from-[#FDE047] via-[#F59E0B] to-[#FDE68A] border border-[#92400E] grid grid-cols-3 grid-rows-2 opacity-95 shadow-sm"
+                          >
+                            <span className="border-r border-b border-[#92400E]/50" />
+                            <span className="border-r border-b border-[#92400E]/50" />
+                            <span className="border-b border-[#92400E]/50" />
+                            <span className="border-r border-[#92400E]/50" />
+                            <span className="border-r border-[#92400E]/50" />
+                            <span />
+                          </div>
+
+                          {/* Crisp Portrait Photo Frame */}
+                          <div className="w-[132px] h-[132px] sm:w-[144px] sm:h-[144px] rounded-2xl border-[2.5px] border-[#18181B] shadow-[0_6px_14px_rgba(24,24,27,0.16)] overflow-hidden bg-[radial-gradient(circle_at_50%_40%,#D9F99D_0%,#A3E635_60%,#65A30D_100%)] flex items-end justify-center">
+                            <img
+                              src={portrait.src}
+                              alt={displayName}
+                              draggable={false}
+                              className={
+                                portrait.isCustomPhoto
+                                  ? 'w-full h-full object-cover'
+                                  : 'w-[94%] h-[94%] object-contain object-bottom'
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        {/* Name + Role Pill */}
+                        <h2 className="mt-2.5 font-display font-black text-xl text-[#18181B] leading-tight text-center truncate max-w-full">
+                          {displayName}
+                        </h2>
+                        <span className="mt-1 px-3 py-0.5 rounded-full bg-[#FF5A36] text-white font-mono text-[10px] font-extrabold uppercase tracking-wider">
+                          {profile.designation}
+                        </span>
+
+                        {/* 2x2 Official Corporate Metadata Grid */}
+                        <div className="mt-3 w-full grid grid-cols-2 gap-1.5">
+                          <div className="rounded-lg bg-[#F4F2EA] border border-[#E4E2D8] px-2.5 py-1.5">
+                            <span className="block font-mono text-[8px] font-bold text-[#71717A]">
+                              EMPLOYEE ID
+                            </span>
+                            <span className="font-mono text-[11px] font-black text-[#18181B]">
+                              {empCode}
+                            </span>
+                          </div>
+                          <div className="rounded-lg bg-[#F4F2EA] border border-[#E4E2D8] px-2.5 py-1.5">
+                            <span className="block font-mono text-[8px] font-bold text-[#71717A]">
+                              DEPARTMENT
+                            </span>
+                            <span className="font-display text-[11px] font-extrabold text-[#18181B] truncate block">
+                              Creative &amp; Design
+                            </span>
+                          </div>
+                          <div className="rounded-lg bg-[#F4F2EA] border border-[#E4E2D8] px-2.5 py-1.5">
+                            <span className="block font-mono text-[8px] font-bold text-[#71717A]">
+                              AGENCY LEVEL
+                            </span>
+                            <span className="font-mono text-[11px] font-black text-[#18181B]">
+                              LV. {levelInfo.level}
+                            </span>
+                          </div>
+                          <div className="rounded-lg bg-[#F4F2EA] border border-[#E4E2D8] px-2.5 py-1.5">
+                            <span className="block font-mono text-[8px] font-bold text-[#71717A]">
+                              STATUS
+                            </span>
+                            <span className="font-mono text-[9.5px] font-black text-[#E11D48] truncate block">
+                              OPPORTUNITY PENDING
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Bottom Barcode Footer */}
+                      <div className="px-4 pb-3.5 pt-2 border-t border-[#E4E2D8] bg-[#FAF8F1]">
+                        <div className="flex items-stretch h-6 gap-[1.5px] overflow-hidden pr-16">
                           {barcodeBars.map((w, i) => (
                             <span
                               key={i}
                               className={i % 2 === 0 ? 'bg-[#18181B]' : 'bg-transparent'}
-                              style={{ width: `${w * 1.6}px` }}
+                              style={{ width: `${w * 1.4}px` }}
                             />
                           ))}
                         </div>
                         <span className="block font-mono text-[8.5px] font-bold text-[#52525B] mt-0.5 tracking-wider">
-                          {empCode}
+                          {empCode} · FRONT PASS
                         </span>
                       </div>
 
-                      <div className="pl-2.5 border-l border-[#18181B]/30 text-[9.5px] font-semibold text-[#27272A] leading-tight shrink-0">
-                        <div>Talent installed.</div>
-                        <div>Opportunity</div>
-                        <div>pending.</div>
-                      </div>
+                      {/* Official Crimson Agency Seal — Slams Down after Print! */}
+                      {isStamped && (
+                        <motion.div
+                          initial={{ scale: 2.3, opacity: 0, rotate: -32 }}
+                          animate={{ scale: [2.3, 0.92, 1], opacity: 0.94, rotate: -14 }}
+                          transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                          className="pointer-events-none absolute right-2 bottom-4 z-20"
+                        >
+                          <svg viewBox="0 0 140 140" className="w-[76px] h-[76px] sm:w-[82px] sm:h-[82px]">
+                            <circle cx="70" cy="70" r="64" fill="rgba(255,253,247,0.82)" />
+                            <circle cx="70" cy="70" r="60" fill="none" stroke="#E11D48" strokeWidth="4.5" />
+                            <circle
+                              cx="70"
+                              cy="70"
+                              r="52"
+                              fill="none"
+                              stroke="#E11D48"
+                              strokeWidth="1.8"
+                              strokeDasharray="5 3"
+                            />
+                            <circle cx="70" cy="70" r="34" fill="none" stroke="#E11D48" strokeWidth="1.6" />
+                            <defs>
+                              <path id="sealTopArc" d="M 22,70 A 48,48 0 1,1 118,70" />
+                              <path id="sealBotArc" d="M 118,70 A 48,48 0 1,1 22,70" />
+                            </defs>
+                            <text fill="#E11D48" fontSize="9.2" fontWeight="800" fontFamily="JetBrains Mono, monospace" letterSpacing="1">
+                              <textPath href="#sealTopArc" startOffset="50%" textAnchor="middle">
+                                ★ V&amp;C.EXE AGENCY ★
+                              </textPath>
+                            </text>
+                            <text fill="#E11D48" fontSize="8.8" fontWeight="800" fontFamily="JetBrains Mono, monospace" letterSpacing="0.8">
+                              <textPath href="#sealBotArc" startOffset="50%" textAnchor="middle">
+                                APPROVED · 5:15 PM
+                              </textPath>
+                            </text>
+                            <rect x="10" y="54" width="120" height="32" rx="6" fill="#E11D48" />
+                            <text
+                              x="70"
+                              y="75"
+                              textAnchor="middle"
+                              fill="#FFFBF2"
+                              fontSize="16"
+                              fontWeight="900"
+                              fontFamily="Space Grotesk, sans-serif"
+                              letterSpacing="1.4"
+                            >
+                              VERIFIED
+                            </text>
+                          </svg>
+                        </motion.div>
+                      )}
                     </div>
 
-                    {/* Small acid-lime starburst hugging bottom-right corner */}
-                    <svg
-                      viewBox="0 0 80 80"
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -right-5 bottom-9 w-12 h-12"
+                    {/* ==================== BACK SIDE OF REAL PVC ID CARD (180° FLIPPED!) ==================== */}
+                    <div
+                      style={{
+                        transform: 'rotateY(180deg)',
+                        backfaceVisibility: 'hidden',
+                        WebkitBackfaceVisibility: 'hidden',
+                      }}
+                      className="absolute inset-0 rounded-[22px] bg-[#17122B] text-white border border-white/20 shadow-[0_24px_42px_rgba(0,0,0,0.62)] overflow-hidden flex flex-col justify-between text-left"
                     >
-                      <polygon
-                        fill="#B8EA14"
-                        points="40,4 47,26 68,16 55,36 76,44 54,50 64,71 44,58 36,78 30,56 9,66 22,46 2,38 24,32 14,11 34,24"
-                      />
-                    </svg>
+                      {/* Top Punch Slot + Real Glossy Magnetic Stripe */}
+                      <div>
+                        <div className="pt-3 pb-2.5 flex justify-center">
+                          <div className="w-14 h-3 rounded-full bg-[#09090B] border border-white/20 shadow-inner" />
+                        </div>
+                        {/* Authentic Dark Magnetic Stripe */}
+                        <div className="w-full h-10 bg-[#06050A] border-y border-white/10 relative overflow-hidden">
+                          <span className="block w-full h-1.5 bg-white/5 mt-2" />
+                        </div>
+                        <div className="w-full h-1 bg-[#B8EA14]" />
+                      </div>
 
-                    {/* OFFICIAL AGENCY RUBBER SEAL / STAMP — SLAMS DOWN AFTER PRINT! */}
-                    {isStamped && (
-                      <motion.div
-                        initial={{ scale: 2.4, opacity: 0, rotate: -32 }}
-                        animate={{ scale: [2.4, 0.92, 1], opacity: 0.94, rotate: -14 }}
-                        transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                        className="pointer-events-none absolute right-2 bottom-16 z-20"
-                      >
-                        <svg viewBox="0 0 140 140" className="w-[86px] h-[86px] sm:w-[92px] sm:h-[92px]">
-                          <circle cx="70" cy="70" r="64" fill="rgba(245,243,231,0.78)" />
-                          <circle
-                            cx="70"
-                            cy="70"
-                            r="60"
-                            fill="none"
-                            stroke="#E11D48"
-                            strokeWidth="4.5"
-                          />
-                          <circle
-                            cx="70"
-                            cy="70"
-                            r="52"
-                            fill="none"
-                            stroke="#E11D48"
-                            strokeWidth="1.8"
-                            strokeDasharray="5 3"
-                          />
-                          <circle
-                            cx="70"
-                            cy="70"
-                            r="34"
-                            fill="none"
-                            stroke="#E11D48"
-                            strokeWidth="1.6"
-                          />
-                          <defs>
-                            <path id="sealTopArc" d="M 22,70 A 48,48 0 1,1 118,70" />
-                            <path id="sealBotArc" d="M 118,70 A 48,48 0 1,1 22,70" />
-                          </defs>
-                          <text
-                            fill="#E11D48"
-                            fontSize="9.2"
-                            fontWeight="800"
-                            fontFamily="JetBrains Mono, monospace"
-                            letterSpacing="1"
+                      {/* Middle Agency Rules + Staff Emergency Metadata */}
+                      <div className="px-4 py-3 flex-1 flex flex-col justify-between gap-2.5">
+                        <div className="text-center font-mono text-[8.5px] font-extrabold tracking-widest text-[#B8EA14]">
+                          OFFICIAL PROPERTY OF V&amp;C.EXE AGENCY · DHAKA
+                        </div>
+
+                        {/* Funny Agency Rules Card */}
+                        <div className="rounded-xl bg-white/6 border border-white/12 p-2.5 space-y-1.5">
+                          <div className="font-mono text-[9px] font-black text-[#FFD43B] tracking-wider">
+                            AGENCY RULES &amp; TERMS
+                          </div>
+                          <ul className="space-y-1 text-[10.5px] text-[#E4E4E7] leading-snug">
+                            <li>
+                              <strong className="text-[#B8EA14]">01.</strong> অফিস শেষ ৫:১৫ PM — তবে
+                              ৫:১৪-তে আর্জেন্ট চেঞ্জ এলে বসতেই হবে।
+                            </li>
+                            <li>
+                              <strong className="text-[#B8EA14]">02.</strong> এই কার্ড হারালে বড়
+                              সাহেবকে ২ কাপ দুধ-চা ও ৪টা সিঙ্গাড়া জরিমানা।
+                            </li>
+                            <li>
+                              <strong className="text-[#B8EA14]">03.</strong> ট্যালেন্ট ইনস্টলড
+                              থাকলেও ইনক্রিমেন্ট নেক্সট কোয়ার্টারে পেন্ডিং।
+                            </li>
+                          </ul>
+                        </div>
+
+                        {/* Compact Emergency / Superpower Rows */}
+                        <div className="space-y-1 text-[10px]">
+                          {[
+                            ['SUPERPOWER', profile.copingStyle],
+                            ['BLOOD GROUP', 'Cha+ (Milk Tea Positive)'],
+                            ['IF FOUND', 'বড় সাহেবের ডেস্ক · ঢাকা HQ'],
+                            ['PORTAL', 'vnc-exe.vercel.app'],
+                          ].map(([k, v]) => (
+                            <div
+                              key={k}
+                              className="rounded-md bg-white/5 px-2.5 py-1 flex items-center justify-between gap-2"
+                            >
+                              <span className="font-mono text-[8.5px] font-bold text-white/55 shrink-0">
+                                {k}
+                              </span>
+                              <span className="font-bold text-[#FFFBF2] truncate text-right">
+                                {v}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Authorized Signature Panel + Crisp QR Code Matrix */}
+                        <div className="flex items-stretch gap-2">
+                          <div className="flex-1 rounded-xl bg-[#FFFBF2] text-[#18181B] px-2.5 py-2 flex flex-col justify-between">
+                            <span className="font-mono text-[7.5px] font-bold text-[#71717A]">
+                              AUTHORIZED SIGNATURE
+                            </span>
+                            <div className="font-serif italic font-bold text-lg leading-none text-[#18181B] py-1">
+                              Boro Saheb
+                            </div>
+                            <div className="border-t border-[#A1A1AA] pt-0.5 font-mono text-[7.5px] font-bold text-[#52525B]">
+                              Managing Director · V&amp;C.exe
+                            </div>
+                          </div>
+
+                          {/* Crisp Deterministic QR Code Block */}
+                          <div
+                            className="w-[74px] h-[74px] rounded-xl bg-white p-1.5 shrink-0 grid gap-0"
+                            style={{
+                              gridTemplateColumns: 'repeat(15, minmax(0, 1fr))',
+                              gridTemplateRows: 'repeat(15, minmax(0, 1fr))',
+                            }}
                           >
-                            <textPath href="#sealTopArc" startOffset="50%" textAnchor="middle">
-                              ★ V&amp;C.EXE AGENCY ★
-                            </textPath>
-                          </text>
-                          <text
-                            fill="#E11D48"
-                            fontSize="8.8"
-                            fontWeight="800"
-                            fontFamily="JetBrains Mono, monospace"
-                            letterSpacing="0.8"
-                          >
-                            <textPath href="#sealBotArc" startOffset="50%" textAnchor="middle">
-                              APPROVED · 5:15 PM
-                            </textPath>
-                          </text>
-                          <rect x="10" y="54" width="120" height="32" rx="6" fill="#E11D48" />
-                          <text
-                            x="70"
-                            y="75"
-                            textAnchor="middle"
-                            fill="#FFFBF2"
-                            fontSize="16"
-                            fontWeight="900"
-                            fontFamily="Space Grotesk, sans-serif"
-                            letterSpacing="1.4"
-                          >
-                            VERIFIED
-                          </text>
-                        </svg>
-                      </motion.div>
-                    )}
-                  </div>
-                </motion.div>
+                            {qrMatrix.flatMap((row, r) =>
+                              row.map((on, c) => (
+                                <span
+                                  key={`${r}-${c}`}
+                                  className={on ? 'bg-[#18181B]' : 'bg-white'}
+                                />
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Bottom Coral Validity Strip */}
+                      <div className="bg-[#FF5A36] px-3 py-2 text-center font-mono text-[8.5px] font-extrabold tracking-wider text-white">
+                        VALID UNTIL: NEXT QUARTER INCREMENT · {empCode}
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
               </motion.div>
+
+              {/* Interactive Flip Pill Indicator right underneath Card */}
+              <button
+                type="button"
+                disabled={stage === 'printing'}
+                onClick={handleFlipCard}
+                className="mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-mono text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-[#B8EA14] transition-transform duration-300 ${isFlipped ? 'rotate-180' : ''}`} />
+                <span>
+                  {isFlipped
+                    ? 'Back Side দেখাচ্ছে · ক্লিক করে Front Side দেখো'
+                    : 'Front Side দেখাচ্ছে · ক্লিক করে Back Side দেখো'}
+                </span>
+              </button>
             </div>
           </div>
         </section>
 
-        {/* RIGHT PANEL: Agency ID Card Controls — Download, Share, Re-Print & Start Game */}
+        {/* RIGHT PANEL: Agency ID Card Controls — Flip, Download Front+Back PNG, Share & Start Game */}
         <motion.aside
           initial={{ opacity: 0, x: 18 }}
           animate={{ opacity: 1, x: 0 }}
@@ -552,7 +617,7 @@ export function IdCardScreen({
           <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-[#B8EA14] border-2 border-[#18181B]">
             <Printer className="w-3.5 h-3.5 text-[#18181B]" strokeWidth={2.5} />
             <span className="font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#18181B]">
-              Official Agency ID Issued
+              Official PVC Staff Pass · 2-Sided
             </span>
           </div>
 
@@ -561,12 +626,12 @@ export function IdCardScreen({
               অভিনন্দন {displayName}! তোর এজেন্সি ID প্রিন্ট হয়ে গেছে!
             </h1>
             <p className="mt-2 text-sm text-[#52525B] leading-relaxed">
-              সিল-ছাপ্পড় মেরে অফিশিয়ালি এজেন্সিতে জয়েনিং কনফার্ম! চাইলে ID কার্ডটা ডাউনলোড বা
-              শেয়ার করে ফ্লেক্স করতে পারিস—তারপর বড় সাহেবের রোস্টের জন্য ঢুকে পড়।
+              একদম আসল PVC অফিস কার্ডের মতো <strong>Front ও Back দুই সাইডেই</strong> প্রিন্ট হয়েছে!
+              কার্ডের ওপর ক্লিক করলেই 3D ফ্লিপ হয়ে উল্টো পিঠের রুলস, ম্যাগনেটিক স্ট্রাইপ আর বড় সাহেবের সাইন দেখতে পারবি।
             </p>
           </div>
 
-          {/* First-Signup Agency Grants Card (500 Boro Saheb + 250 Choto Saheb = 750 PTS) */}
+          {/* First-Signup Agency Grants Card */}
           <div className="rounded-2xl bg-[#18181B] text-white border-2 border-[#18181B] shadow-[4px_4px_0px_#B8EA14] p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#B8EA14]">
@@ -603,8 +668,10 @@ export function IdCardScreen({
               <span className="font-extrabold text-[#18181B] truncate">{profile.designation}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#71717A]">SUPERPOWER</span>
-              <span className="font-extrabold text-[#18181B] truncate">{profile.copingStyle}</span>
+              <span className="text-[#71717A]">ACTIVE SIDE</span>
+              <span className="font-extrabold text-[#4F46E5]">
+                {isFlipped ? 'BACK SIDE (RULES & QR)' : 'FRONT SIDE (PHOTO & SEAL)'}
+              </span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-[#71717A]">SEAL STATUS</span>
@@ -614,7 +681,7 @@ export function IdCardScreen({
             </div>
           </div>
 
-          {/* Download & Share Actions */}
+          {/* Download (Front + Back PNG) & Share Actions */}
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -637,14 +704,26 @@ export function IdCardScreen({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleReprint}
-            className="inline-flex items-center justify-center gap-1.5 text-xs font-mono font-bold text-[#52525B] hover:text-[#18181B] cursor-pointer py-1"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>আবার প্রিন্ট অ্যানিমেশন দেখো (Re-Print)</span>
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={handleFlipCard}
+              disabled={stage === 'printing'}
+              className="inline-flex items-center gap-1.5 text-xs font-mono font-extrabold text-[#4F46E5] hover:text-[#18181B] cursor-pointer py-1 disabled:opacity-50"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{isFlipped ? 'Flip to Front' : 'Flip to Back'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleReprint}
+              className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#52525B] hover:text-[#18181B] cursor-pointer py-1"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Re-Print Drop</span>
+            </button>
+          </div>
 
           {toast && (
             <motion.div
