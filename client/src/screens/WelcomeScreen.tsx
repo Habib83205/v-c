@@ -85,6 +85,11 @@ export function WelcomeScreen({
   const [activeHotspot, setActiveHotspot] = useState<StudioHotspot | null>(null);
 
   const levelInfo = computeLevelInfo(playerProfile.progress.totalXp);
+  const equippedFrameLevel =
+    playerProfile.progress.equippedBadgeLevel !== null &&
+    playerProfile.progress.equippedBadgeLevel <= levelInfo.level
+      ? playerProfile.progress.equippedBadgeLevel
+      : null;
 
   const triggerHotspot = (spot: StudioHotspot) => {
     setActiveHotspot(spot);
@@ -156,8 +161,9 @@ export function WelcomeScreen({
               avatarId={playerProfile.avatarId}
               designerAvatarIndex={playerProfile.designerAvatarIndex}
               customPhotoUrl={playerProfile.customAvatarDataUrl}
+              milestoneFrameLevel={equippedFrameLevel}
               size="xs"
-              className="!rounded-full !border-white/70"
+              className={equippedFrameLevel ? '' : '!rounded-full !border-white/70'}
             />
             <span className="max-w-[110px] truncate font-display font-bold text-xs sm:text-sm text-white">
               {playerProfile.onboarded && playerProfile.name.trim()

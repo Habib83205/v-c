@@ -34,6 +34,7 @@ import {
   pickRandomDesignerAvatarIndex,
 } from '../components/ProfileAvatar';
 import { MilestoneBadgeIcon } from '../components/MilestoneBadge';
+import { getMilestoneFrameSpec } from '../utils/milestoneFrames';
 import { SoundControlsPanel } from '../components/SoundControlsPanel';
 import {
   ALL_MILESTONE_BADGES,
@@ -281,7 +282,9 @@ export function ProfileScreen({
           equippedBadgeLevel: nextEquipped,
         },
       },
-      nextEquipped ? `Equipped Lv.${nextEquipped} badge!` : 'Badge unpinned.'
+      nextEquipped
+        ? `Equipped Lv.${nextEquipped} funny profile frame & badge!`
+        : 'Milestone frame unequipped.'
     );
   };
 
@@ -356,7 +359,7 @@ export function ProfileScreen({
     { id: 'customize', label: 'Customize Profile', icon: Palette },
     {
       id: 'badges',
-      label: 'Milestone Badges',
+      label: 'Milestone Frames',
       icon: Award,
       badge: `${unlockedBadges.length}/100`,
     },
@@ -391,16 +394,23 @@ export function ProfileScreen({
             <button
               type="button"
               onClick={() => photoInputRef.current?.click()}
-              className={`group relative rounded-2xl cursor-pointer shrink-0 transition-transform hover:scale-105 ${frame.ringClass}`}
-              title="Click to upload your personal photo"
+              className={`group relative rounded-2xl cursor-pointer shrink-0 transition-transform hover:scale-105 ${
+                equippedBadge ? '' : frame.ringClass
+              }`}
+              title={
+                equippedBadge
+                  ? `Active Frame: ${getMilestoneFrameSpec(equippedBadge.level).frameName} · Click to change photo`
+                  : 'Click to upload your personal photo'
+              }
             >
               <ProfileAvatar
                 avatarId={avatarId}
                 designerAvatarIndex={designerAvatarIndex}
                 customPhotoUrl={customPhoto}
+                milestoneFrameLevel={equippedBadge ? equippedBadge.level : null}
                 size="md"
               />
-              <span className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-lg bg-[#FFC93C] border-[1.5px] border-[#18181B] flex items-center justify-center text-[#18181B] group-hover:bg-[#FF5A36] group-hover:text-white transition-colors">
+              <span className="absolute -bottom-1 -right-1 z-30 w-6 h-6 rounded-lg bg-[#FFC93C] border-[1.5px] border-[#18181B] flex items-center justify-center text-[#18181B] group-hover:bg-[#FF5A36] group-hover:text-white transition-colors">
                 <Camera className="w-3 h-3" strokeWidth={2.5} />
               </span>
             </button>
@@ -550,16 +560,23 @@ export function ProfileScreen({
                       <button
                         type="button"
                         onClick={() => photoInputRef.current?.click()}
-                        className={`group relative rounded-2xl cursor-pointer transition-transform hover:scale-103 ${frame.ringClass}`}
-                        title="Click to upload your personal photo"
+                        className={`group relative rounded-2xl cursor-pointer transition-transform hover:scale-103 ${
+                          equippedBadge ? '' : frame.ringClass
+                        }`}
+                        title={
+                          equippedBadge
+                            ? `Active Frame: ${getMilestoneFrameSpec(equippedBadge.level).frameName} · Click to upload photo`
+                            : 'Click to upload your personal photo'
+                        }
                       >
                         <ProfileAvatar
                           avatarId={avatarId}
                           designerAvatarIndex={designerAvatarIndex}
                           customPhotoUrl={customPhoto}
+                          milestoneFrameLevel={equippedBadge ? equippedBadge.level : null}
                           size="lg"
                         />
-                        <span className="absolute -bottom-2 -right-2 w-8 h-8 rounded-xl bg-[#FFC93C] border-2 border-[#18181B] shadow-[2px_2px_0px_#18181B] flex items-center justify-center text-[#18181B] group-hover:bg-[#FF5A36] group-hover:text-white transition-colors">
+                        <span className="absolute bottom-0 right-0 z-30 w-8 h-8 rounded-xl bg-[#FFC93C] border-2 border-[#18181B] shadow-[2px_2px_0px_#18181B] flex items-center justify-center text-[#18181B] group-hover:bg-[#FF5A36] group-hover:text-white transition-colors">
                           <Camera className="w-4 h-4" strokeWidth={2.5} />
                         </span>
                       </button>
@@ -596,12 +613,14 @@ export function ProfileScreen({
                           <MilestoneBadgeIcon badge={equippedBadge} unlocked size="md" />
                           <div>
                             <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#FF5A36]">
-                              Equipped · {equippedBadge.serial}
+                              Active Frame · {equippedBadge.serial}
                             </span>
                             <div className="font-display font-extrabold text-sm text-[#18181B]">
                               {equippedBadge.title}
                             </div>
-                            <div className="text-xs text-[#52525B]">Lv. {equippedBadge.level}</div>
+                            <div className="text-xs text-[#52525B]">
+                              {getMilestoneFrameSpec(equippedBadge.level).frameName}
+                            </div>
                           </div>
                         </>
                       ) : (
@@ -796,6 +815,7 @@ export function ProfileScreen({
                       avatarId={avatarId}
                       designerAvatarIndex={designerAvatarIndex}
                       customPhotoUrl={customPhoto}
+                      milestoneFrameLevel={equippedBadge ? equippedBadge.level : null}
                       size="md"
                     />
                     <div>
@@ -978,9 +998,21 @@ export function ProfileScreen({
                   </div>
 
                   <div>
-                    <label className="block font-mono text-xs font-bold uppercase text-[#52525B] mb-2">
-                      Avatar Frame Style
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <label className="block font-mono text-xs font-bold uppercase text-[#52525B]">
+                        Basic Frame Ring
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSection('badges');
+                        }}
+                        className="font-mono text-[10px] font-extrabold text-[#FF5A36] hover:underline cursor-pointer"
+                      >
+                        100 Funny Milestone Frames →
+                      </button>
+                    </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {AVATAR_FRAMES.map((f) => (
                         <button
@@ -989,9 +1021,19 @@ export function ProfileScreen({
                           onClick={() => {
                             soundEngine.playClick();
                             setFrameId(f.id);
+                            if (equippedBadgeLevel !== null) {
+                              setEquippedBadgeLevel(null);
+                              persistNow(
+                                {
+                                  frameId: f.id,
+                                  progress: { ...profile.progress, equippedBadgeLevel: null },
+                                },
+                                `Switched to ${f.label} basic ring.`
+                              );
+                            }
                           }}
                           className={`px-3 py-2 rounded-xl border-2 text-xs font-bold cursor-pointer ${
-                            frameId === f.id
+                            !equippedBadge && frameId === f.id
                               ? 'bg-[#D6F7F3] border-[#18181B] shadow-[2px_2px_0px_#18181B]'
                               : 'bg-white border-[#E4E4E7] hover:border-[#18181B]'
                           }`}
@@ -1058,7 +1100,7 @@ export function ProfileScreen({
               </motion.section>
             )}
 
-            {/* ==================== 3. MILESTONE BADGES ==================== */}
+            {/* ==================== 3. MILESTONE BADGES & FUNNY PROFILE FRAMES ==================== */}
             {section === 'badges' && (
               <motion.section
                 key="sec-badges"
@@ -1071,10 +1113,10 @@ export function ProfileScreen({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display font-extrabold text-xl text-[#18181B]">
-                      100 Unique Roast Milestone Badges
+                      100 Unique Roast Badges &amp; Funny Profile Frames
                     </h2>
                     <p className="text-xs sm:text-sm text-[#52525B]">
-                      প্রতি ১০ লেভেল পার হলেই নতুন একটা ইউনিক রোস্ট ব্যাজ আনলক হবে (Lv. 10 → Lv. 999)।
+                      প্রতিটি মাইলস্টোনে আনলক হবে একেবারে আলাদা ফানি প্রোফাইল ফ্রেম (Lv. 10 → Lv. 999)—আনলক করে নিজের ছবির ফ্রেম হিসেবে Equip করো!
                     </p>
                   </div>
 
@@ -1108,17 +1150,18 @@ export function ProfileScreen({
                 {visibleBadges.length === 0 ? (
                   <div className="rounded-2xl bg-[#FFFBF2] border-2 border-dashed border-[#18181B]/30 p-8 text-center">
                     <p className="font-display font-bold text-base text-[#18181B]">
-                      এখনো কোনো রোস্ট ব্যাজ আনলক হয়নি!
+                      এখনো কোনো রোস্ট ফ্রেম আনলক হয়নি!
                     </p>
                     <p className="text-sm text-[#52525B] mt-1">
-                      লেভেল ১০-এ পৌঁছালেই প্রথম ইউনিক ব্যাজ “Free-te Kaj Kora Baccha” আনলক হবে!
+                      লেভেল ১০-এ পৌঁছালেই প্রথম ইউনিক ফানি ফ্রেম “Free Overtime Tape” আনলক হবে!
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 max-h-[600px] overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 max-h-[620px] overflow-y-auto pr-1 pt-1">
                     {visibleBadges.map((badge) => {
                       const unlocked = badge.level <= levelInfo.level;
                       const isEquipped = equippedBadgeLevel === badge.level;
+                      const frameSpec = getMilestoneFrameSpec(badge.level);
                       return (
                         <div
                           key={badge.level}
@@ -1127,18 +1170,37 @@ export function ProfileScreen({
                               ? 'bg-[#FFF9E5] border-[#18181B] shadow-[4px_4px_0px_#18181B]'
                               : unlocked
                                 ? 'bg-white border-[#18181B] shadow-[3px_3px_0px_#18181B]'
-                                : 'bg-[#FAFAFA] border-[#E4E4E7] opacity-80'
+                                : 'bg-[#FAFAFA] border-[#E4E4E7]'
                           }`}
                         >
                           <div className="flex items-start gap-3">
-                            <MilestoneBadgeIcon badge={badge} unlocked={unlocked} size="md" />
+                            {/* Live Preview of THIS Milestone's Unique Funny Frame around Player's Portrait! */}
+                            <div className="relative shrink-0 mt-1">
+                              <ProfileAvatar
+                                avatarId={avatarId}
+                                designerAvatarIndex={designerAvatarIndex}
+                                customPhotoUrl={customPhoto}
+                                milestoneFrameLevel={badge.level}
+                                frameLocked={!unlocked}
+                                size="md"
+                              />
+                              {!unlocked && (
+                                <span
+                                  className="absolute -top-1 -right-1 z-30 w-5 h-5 rounded-full bg-[#18181B] text-[#FFC93C] flex items-center justify-center border border-white"
+                                  title={`Unlocks at Level ${badge.level}`}
+                                >
+                                  <Lock className="w-2.5 h-2.5" strokeWidth={2.8} />
+                                </span>
+                              )}
+                            </div>
+
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-1">
+                              <div className="flex items-center justify-between gap-1 flex-wrap">
                                 <span className="font-mono text-[10px] font-extrabold text-[#71717A]">
                                   {badge.serial} · LV.{badge.level}
                                 </span>
                                 <span
-                                  className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded border border-[#18181B]/20"
+                                  className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded border border-[#18181B]/20 truncate max-w-[110px]"
                                   style={{
                                     backgroundColor: unlocked ? badge.secondaryColor : '#F4F4F5',
                                     color: '#18181B',
@@ -1150,30 +1212,35 @@ export function ProfileScreen({
                               <h3 className="font-display font-extrabold text-sm text-[#18181B] leading-tight mt-0.5">
                                 {badge.title}
                               </h3>
+                              <div className="mt-0.5 font-mono text-[10px] font-extrabold text-[#FF5A36] truncate">
+                                Frame: {frameSpec.frameName}
+                              </div>
                               <p className="text-[11px] text-[#52525B] leading-snug mt-1">
                                 {badge.banglaSubtitle}
                               </p>
                             </div>
                           </div>
 
-                          <div className="pt-1 border-t border-dashed border-[#E4E4E7] flex items-center justify-between">
+                          <div className="pt-1.5 border-t border-dashed border-[#E4E4E7] flex items-center justify-between">
                             {unlocked ? (
                               <button
                                 type="button"
                                 onClick={() => handleEquipBadge(badge.level)}
-                                className={`w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl border-2 border-[#18181B] font-mono text-[11px] font-extrabold cursor-pointer ${
+                                className={`w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl border-2 border-[#18181B] font-mono text-[11px] font-extrabold cursor-pointer transition-colors ${
                                   isEquipped
                                     ? 'bg-[#2EC4B6] text-[#18181B]'
                                     : 'bg-[#FFFBF2] hover:bg-[#FFC93C] text-[#18181B]'
                                 }`}
                               >
                                 <Pin className="w-3 h-3" />
-                                <span>{isEquipped ? 'Pinned on Profile' : 'Equip on Profile'}</span>
+                                <span>
+                                  {isEquipped ? 'Equipped Frame on Profile' : 'Equip Frame on Profile'}
+                                </span>
                               </button>
                             ) : (
                               <span className="w-full inline-flex items-center justify-center gap-1.5 py-1 font-mono text-[10px] font-bold text-[#A1A1AA]">
                                 <Lock className="w-3 h-3" />
-                                <span>Unlock at Level {badge.level}</span>
+                                <span>Unlock Frame at Level {badge.level}</span>
                               </span>
                             )}
                           </div>

@@ -1,4 +1,5 @@
 import type { AvatarId, PlayerProfile } from '../../../shared/types';
+import { MilestoneAvatarFrame } from './MilestoneAvatarFrame';
 
 export interface DesignerCartoonAvatar {
   index: number;
@@ -176,32 +177,40 @@ interface ProfileAvatarProps {
   avatarId: AvatarId;
   designerAvatarIndex?: number;
   customPhotoUrl?: string | null;
+  milestoneFrameLevel?: number | null;
+  frameLocked?: boolean;
   size?: 'xs' | 'sm' | 'md' | 'lg';
   className?: string;
 }
 
 /**
  * Renders either the player's uploaded personal photo or one of the 4 unique chibi-cartoon
- * graphic designer portraits (matching the agency character art style!).
+ * graphic designer portraits, optionally wrapped in an unlocked funny Milestone Profile Frame!
  */
 export function ProfileAvatar({
   avatarId: _avatarId,
   designerAvatarIndex,
   customPhotoUrl,
+  milestoneFrameLevel = null,
+  frameLocked = false,
   size = 'md',
   className = '',
 }: ProfileAvatarProps) {
+  const hasMilestoneFrame =
+    typeof milestoneFrameLevel === 'number' && milestoneFrameLevel > 0;
+
   const dims =
     size === 'xs'
       ? 'w-7 h-7 rounded-lg border-[1.5px]'
       : size === 'sm'
         ? 'w-9 h-9 rounded-xl border-2'
         : size === 'lg'
-          ? 'w-20 h-20 rounded-2xl border-[2.5px] shadow-[3px_3px_0px_#18181B]'
-          : 'w-12 h-12 rounded-xl border-2 shadow-[2px_2px_0px_#18181B]';
+          ? `w-20 h-20 rounded-2xl ${hasMilestoneFrame ? 'border-0' : 'border-[2.5px] shadow-[3px_3px_0px_#18181B]'}`
+          : `w-12 h-12 rounded-xl ${hasMilestoneFrame ? 'border-0' : 'border-2 shadow-[2px_2px_0px_#18181B]'}`;
 
-  if (customPhotoUrl && customPhotoUrl.startsWith('data:image/')) {
-    return (
+  const cartoon = getDesignerCartoonAvatar(designerAvatarIndex);
+  const portraitEl =
+    customPhotoUrl && customPhotoUrl.startsWith('data:image/') ? (
       <span
         className={`inline-flex items-center justify-center shrink-0 border-[#18181B] overflow-hidden select-none bg-[#FFFBF2] ${dims} ${className}`}
       >
@@ -212,22 +221,32 @@ export function ProfileAvatar({
           draggable={false}
         />
       </span>
+    ) : (
+      <span
+        className={`inline-flex items-end justify-center shrink-0 border-[#18181B] overflow-hidden select-none ${dims} ${className}`}
+        style={{ backgroundColor: cartoon.bg }}
+        aria-label={cartoon.label}
+      >
+        <img
+          src={cartoon.src}
+          alt={cartoon.label}
+          className="w-[96%] h-[96%] object-contain object-bottom"
+          draggable={false}
+        />
+      </span>
+    );
+
+  if (hasMilestoneFrame) {
+    return (
+      <MilestoneAvatarFrame
+        level={milestoneFrameLevel}
+        size={size}
+        locked={frameLocked}
+      >
+        {portraitEl}
+      </MilestoneAvatarFrame>
     );
   }
 
-  const cartoon = getDesignerCartoonAvatar(designerAvatarIndex);
-  return (
-    <span
-      className={`inline-flex items-end justify-center shrink-0 border-[#18181B] overflow-hidden select-none ${dims} ${className}`}
-      style={{ backgroundColor: cartoon.bg }}
-      aria-label={cartoon.label}
-    >
-      <img
-        src={cartoon.src}
-        alt={cartoon.label}
-        className="w-[96%] h-[96%] object-contain object-bottom"
-        draggable={false}
-      />
-    </span>
-  );
+  return portraitEl;
 }

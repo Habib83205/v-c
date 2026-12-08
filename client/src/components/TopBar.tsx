@@ -137,6 +137,7 @@ export function TopBar({
             avatarId={playerProfile.avatarId}
             designerAvatarIndex={playerProfile.designerAvatarIndex}
             customPhotoUrl={playerProfile.customAvatarDataUrl}
+            milestoneFrameLevel={equippedBadge ? equippedBadge.level : null}
             size="xs"
           />
           <span className="max-w-[90px] truncate font-display font-bold text-xs text-[#18181B]">
